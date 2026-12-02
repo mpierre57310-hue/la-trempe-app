@@ -36,10 +36,11 @@
 
   // ---------- Démarrage ----------
   function demarrer() {
+    if (window.TrempeCoach && window.TrempeCoach.actif()) { window.TrempeCoach.demarrer(); return; }   // lien du coach
     construireSquelette();
     if (!Api.code() && !Api.demo()) { afficherConnexion(); return; }
     var memo = Api.donneesEnMemoire();
-    if (memo) { etat.d = memo; tout(); } else { $('#ecran-accueil').innerHTML = '<div class="chargement">Chargement…</div>'; }
+    if (memo) { etat.d = memo; tout(); rouvrirSeanceSiBesoin(); } else { $('#ecran-accueil').innerHTML = '<div class="chargement">Chargement…</div>'; }
     actualiser();
     Api.viderFile().then(apresEnvoi);
     window.addEventListener('online', function () { Api.viderFile().then(apresEnvoi); actualiser(); });
@@ -53,7 +54,7 @@
   }
 
   function actualiser() {
-    return Api.charger().then(function (d) { etat.d = d; tout(); }).catch(function (err) {
+    return Api.charger().then(function (d) { etat.d = d; tout(); rouvrirSeanceSiBesoin(); }).catch(function (err) {
       if (err && /code|inconnu/i.test(err.message)) { Api.oublierCode(); afficherConnexion('Ce code ne correspond à aucun client. Vérifie le lien reçu de ton coach.'); return; }
       if (!etat.d) { $('#ecran-accueil').innerHTML = '<div class="vide">Impossible de charger tes données. Vérifie ta connexion puis rouvre l’appli.</div>'; }
     });
@@ -89,6 +90,7 @@
   }
 
   function tout() {
+    reappliquerSeries();
     dessinerAccueil();
     dessinerProgres();
     if (etat.seanceId) { dessinerSeance(); }
@@ -300,7 +302,6 @@
     if (!s) { toast('Aucune séance à afficher.'); return; }
     etat.seanceId = s.id;
     etat.ex = 0;
-    demarrerChrono(s);
     dessinerSeance();
     var e = $('#ecran-seance');
     e.scrollTop = 0;
@@ -320,6 +321,7 @@
     $('#ecran-accueil').classList.remove('fond');
     $('#ecran-progres').classList.remove('fond');
     etat.seanceId = null;
+    oublierSeanceOuverte();
     navActive(etat.onglet);
   }
 
@@ -327,6 +329,7 @@
     var s = trouverSeance(etat.seanceId);
     var el = $('#ecran-seance');
     if (!s) { fermerSeance(); return; }
+    noterSeanceOuverte();
     var muscu = s.type === 'muscu';
     var cartes = muscu ? (s.exercices || []) : (s.parties || []).filter(function (p) { return p.texte || p.zone || p.allure || p.fc; });
     var faits = muscu ? cartes.filter(function (e) { return e.fait; }).length : 0;
@@ -334,12 +337,13 @@
     var h = '<header class="entete"><button type="button" class="retour press" data-action="fermer-seance" aria-label="Retour">' + ICONE.gauche + '</button>' +
       '<div class="t"><span class="type" style="color:' + (muscu ? 'var(--muscu)' : 'var(--course)') + '">' + (muscu ? 'Musculation' : 'Course') + (dj ? ' · ' + JOURS[dj.getDay()] + ' ' + jjmm(dj) : '') + '</span>' +
       '<span class="nom">' + esc(s.nom) + '</span></div>' +
-      (muscu ? '<span class="compte"><span id="compte-faits">' + faits + ' / ' + cartes.length + '</span><span class="chrono" id="chrono">' + texteChrono(s) + '</span></span>' : (s.duree ? '<span class="compte">' + esc(s.duree) + ' min</span>' : '')) + '</header>';
+      (muscu ? '<span class="compte"><span id="compte-faits">' + faits + ' / ' + cartes.length + '</span>' + (texteChrono(s) ? '<button type="button" class="chrono press" id="chrono" data-action="chrono-menu" aria-label="Chrono de la séance : touche deux fois pour le remettre à zéro">' + texteChrono(s) + '</button>' : '') + '</span>' : (s.duree ? '<span class="compte">' + esc(s.duree) + ' min</span>' : '')) + '</header>';
     h += '<nav class="jours-seance" aria-label="Séances de la semaine">' + seances().map(function (x) {
       var dx = dateIso(x.date);
       return '<button type="button" class="press' + (x.type === 'muscu' ? ' m' : ' c') + '" data-action="changer-seance" data-id="' + esc(x.id) + '"' + (String(x.id) === String(s.id) ? ' aria-current="true"' : '') + '>' +
         '<span class="j">' + esc(dx ? JOURS[dx.getDay()] + ' ' + dx.getDate() : '') + '</span><span class="n">' + esc(x.nom) + '</span></button>';
     }).join('') + '</nav>';
+    if (muscu && !texteChrono(s)) { h += '<button type="button" class="btn centre press demarrer-chrono" data-action="chrono-demarrer">Démarrer ma séance' + ICONE.fleche + '</button>'; }
     if (muscu && s.echauffement) { h += '<div class="echauffement"><b>Échauffement :</b> ' + esc(s.echauffement) + '</div>'; }
     if (!cartes.length) {
       h += '<div class="vide">Le contenu de cette séance n’est pas encore renseigné.</div>';
@@ -426,7 +430,7 @@
   }
   function mmss(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
   function lireChrono() { try { return JSON.parse(localStorage.getItem('trempe_chrono') || 'null'); } catch (x) { return null; } }
-  // Démarre à l'ouverture de la séance du jour, sinon à la première série terminée.
+  // Démarre avec le bouton « Démarrer ma séance », sinon à la première série terminée (jamais à la simple ouverture).
   function demarrerChrono(s, force) {
     if (!s || s.type !== 'muscu' || (!force && s.statut !== "Aujourd'hui")) { return; }
     var c = lireChrono();
@@ -436,6 +440,45 @@
   function minutesChrono(s) { var c = lireChrono(); return c && s && String(c.id) === String(s.id) ? Math.max(1, Math.round((Date.now() - c.debut) / 60000)) : 0; }
   function texteChrono(s) { var c = lireChrono(); return c && s && String(c.id) === String(s.id) ? mmss((Date.now() - c.debut) / 1000) : ''; }
   function arreterChrono() { try { localStorage.removeItem('trempe_chrono'); } catch (x) {} }
+  function alerteDuree(r) {
+    var d = Number(r && r.duree) || 0;
+    return r && r.dureeAuto && d > 120 ? '<div class="alerte" style="margin-top:6px">Durée calculée par le chrono : ' + d + ' min. C’est bien ça ? Corrige si besoin.</div>' : '';
+  }
+
+  // ---------- Séries faites et séance ouverte : gardées sur le téléphone ----------
+  // Sans ça, revenir dans l'appli (changer de musique…) recharge les données et remet les séries à zéro.
+  var CLE_SERIES = 'trempe_series', CLE_OUVERTE = 'trempe_seance_ouverte', DUREE_GARDE = 3 * 86400000;
+  function lireJson(cle, def) { try { return JSON.parse(localStorage.getItem(cle) || 'null') || def; } catch (x) { return def; } }
+  function ecrireJson(cle, v) { try { localStorage.setItem(cle, JSON.stringify(v)); } catch (x) {} }
+  function cleSerie(s, e, i) { return [s.date || '', s.id, e.ligne != null ? e.ligne : i, e.exercice || ''].join('|'); }
+  function noterSeries(s, e, i) {
+    var m = lireJson(CLE_SERIES, {}), t = Date.now();
+    m[cleSerie(s, e, i)] = { n: e._series || 0, t: t };
+    Object.keys(m).forEach(function (k) { if (!m[k] || t - m[k].t > DUREE_GARDE) { delete m[k]; } });
+    ecrireJson(CLE_SERIES, m);
+  }
+  function reappliquerSeries() {
+    var m = lireJson(CLE_SERIES, {});
+    if (!Object.keys(m).length) { return; }
+    seances().forEach(function (s) {
+      (s.exercices || []).forEach(function (e, i) {
+        var v = m[cleSerie(s, e, i)];
+        if (v && v.n > (e._series || 0)) { e._series = v.n; }
+      });
+    });
+  }
+  function noterSeanceOuverte() { if (etat.seanceId != null) { ecrireJson(CLE_OUVERTE, { id: etat.seanceId, ex: etat.ex || 0, t: Date.now() }); } }
+  function oublierSeanceOuverte() { try { localStorage.removeItem(CLE_OUVERTE); } catch (x) {} }
+  // Au démarrage : si l'appli a été fermée par le téléphone pendant une séance (moins de 6 h), on la rouvre où elle en était.
+  var dejaRouverte = false;
+  function rouvrirSeanceSiBesoin() {
+    if (dejaRouverte || etat.seanceId || !etat.d) { return; }
+    dejaRouverte = true;
+    var o = lireJson(CLE_OUVERTE, null);
+    if (!o || Date.now() - o.t > 6 * 3600 * 1000 || !trouverSeance(o.id)) { return; }
+    ouvrirSeance(o.id);
+    if (o.ex) { etat.ex = o.ex; dessinerSeance(); }
+  }
 
   var repos = null; // { fin, total, titre }
   function serieTerminee(i) {
@@ -443,6 +486,7 @@
     var e = s.exercices[i], n = nbSeries(e.volume);
     demarrerChrono(s, true);
     e._series = Math.min(n, (e._series || 0) + 1);
+    noterSeries(s, e, i);
     if (navigator.vibrate) { try { navigator.vibrate(15); } catch (x) {} }
     var sec = secondesRepos(e.repos);
     if (e._series < n) {
@@ -453,7 +497,8 @@
       toast('Dernière série faite. Coche l’objectif s’il est atteint.');
     }
     var pile = $('#pile');
-    if (pile && etat.ex === i) { pile.innerHTML = carteExercice(e, i); }
+    if (!$('#chrono')) { dessinerSeance(); }
+    else if (pile && etat.ex === i) { pile.innerHTML = carteExercice(e, i); }
   }
   function lancerRepos(sec, titre) { repos = { fin: Date.now() + sec * 1000, total: sec, titre: titre, fini: false }; dessinerRepos(); }
   function dessinerRepos() {
@@ -474,7 +519,7 @@
   }
   setInterval(function () {
     if (repos) { dessinerRepos(); }
-    var c = $('#chrono'); if (c && etat.seanceId) { c.textContent = texteChrono(trouverSeance(etat.seanceId)); }
+    var c = $('#chrono'); if (c && etat.seanceId) { c.textContent = etat.chronoConfirm > Date.now() ? 'Remettre à 0 ?' : texteChrono(trouverSeance(etat.seanceId)); }
   }, 500);
 
   function largeurCarte(rail) { var c = rail.querySelector('.carte'); return c ? c.getBoundingClientRect().width + 12 : rail.clientWidth; }
@@ -490,6 +535,7 @@
     var n = (s.exercices || []).length, j = Math.max(0, Math.min(n - 1, i));
     if (j === etat.ex && sens) { return; }
     etat.ex = j;
+    noterSeanceOuverte();
     pile.innerHTML = carteExercice(s.exercices[j], j);
     var c = pile.firstChild;
     if (sens) { c.classList.add(sens > 0 ? 'entre-d' : 'entre-g'); }
@@ -719,7 +765,8 @@
     // 3. Commentaire
     h += '<div class="champ"><label for="r-com">Commentaire</label><textarea id="r-com" data-champ="commentaire" placeholder="Ce que tu veux dire à ton coach">' + esc(r.commentaire) + '</textarea></div>';
     // 4. Le reste
-    h += '<div class="champ"><label for="r-duree">Durée (min)</label><input type="number" inputmode="numeric" id="r-duree" data-champ="duree" value="' + esc(r.duree) + '" placeholder="45"></div>';
+    h += '<div class="champ"><label for="r-duree">Durée (min)</label><input type="number" inputmode="numeric" id="r-duree" data-champ="duree" value="' + esc(r.duree) + '" placeholder="45">' +
+      '<span class="aide">En minutes arrondies, sans les secondes.' + (/muscu/i.test(r.type || '') ? '' : ' Le temps exact d\'un test se note dans Progrès, « Noter un test ».') + '</span>' + alerteDuree(r) + '</div>';
     h += '<div class="champ"><span class="lib">Difficulté de toute la séance (1 à 10)</span>' + puces('rpe', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], r.rpe) +
       '<span class="repere">Note environ 30 minutes après. 1 très très facile · 3 modéré · 5 dur · 7 très dur · 9 presque maximal · 10 maximal. Repères : endurance fondamentale 2-3, tempo 4-5, seuil 6-8, VMA 8-9.</span></div>';
     if (estCourse(r)) {
@@ -863,11 +910,16 @@
     else if (a === 'ouvrir-brouillon') { etat.retour = null; ouvrirRetour(null, b.getAttribute('data-cle')); }
     else if (a === 'aller-exo') { allerA(Number(b.getAttribute('data-i'))); }
     else if (a === 'serie') { serieTerminee(Number(b.getAttribute('data-i'))); }
+    else if (a === 'chrono-demarrer') { demarrerChrono(trouverSeance(etat.seanceId), true); dessinerSeance(); }
+    else if (a === 'chrono-menu') {
+      if (etat.chronoConfirm > Date.now()) { etat.chronoConfirm = 0; arreterChrono(); dessinerSeance(); toast('Chrono remis à zéro. Démarre-le quand tu commences.'); }
+      else { etat.chronoConfirm = Date.now() + 3000; b.textContent = 'Remettre à 0 ?'; }
+    }
     else if (a === 'repos-plus' && repos) { repos.fin += 15000; repos.total += 15; dessinerRepos(); }
     else if (a === 'repos-passer') { repos = null; dessinerRepos(); }
     else if (a === 'changer-seance') {
       var ns = trouverSeance(b.getAttribute('data-id'));
-      if (ns) { etat.seanceId = ns.id; etat.ex = 0; demarrerChrono(ns); dessinerSeance(); $('#ecran-seance').scrollTop = 0; }
+      if (ns) { etat.seanceId = ns.id; etat.ex = 0; dessinerSeance(); $('#ecran-seance').scrollTop = 0; }
     }
     else if (a === 'cocher') { cocher(Number(b.getAttribute('data-i'))); }
     else if (a === 'envoyer-retour') { envoyerRetour(); }

@@ -1,8 +1,8 @@
 // Service worker de LA TREMPE APP : fonctionnement sans réseau et notifications.
-var VERSION = 'trempe-1.2.1';
+var VERSION = 'trempe-1.2.3';
 var FICHIERS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/config.js', 'js/api.js', 'js/notif.js', 'js/app.js', 'js/progres.js', 'js/demo.js',
+  'js/config.js', 'js/api.js', 'js/notif.js', 'js/app.js', 'js/progres.js', 'js/demo.js', 'js/coach.js',
   'icons/icone-192.png', 'icons/icone-512.png', 'icons/apple-touch-icon.png', 'icons/badge-96.png'
 ];
 
