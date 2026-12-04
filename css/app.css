@@ -364,3 +364,26 @@ h1, h2, h3 { margin: 0; }
 /* Chrono de séance : touchable (remise à zéro) et bouton « Démarrer ma séance » */
 .entete button.chrono { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; font-weight: 700; color: var(--or-texte); font-variant-numeric: tabular-nums; cursor: pointer; }
 .demarrer-chrono { margin: 10px 0 4px; }
+/* Calculateur de calories (mode coach) */
+.co-calc-champs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.co-calc-champs.trois { grid-template-columns: 1fr 1fr 1fr; }
+.co-calc-champs label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: var(--taupe); text-transform: uppercase; letter-spacing: .06em; }
+.co-calc-champs label.large { grid-column: 1 / -1; }
+.co-calc-champs input, .co-calc-champs select { min-height: 46px; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 4px; background: #fff; font: 700 17px 'Lato', sans-serif; color: var(--texte); text-transform: none; letter-spacing: 0; width: 100%; box-sizing: border-box; }
+.co-calc-champs input:focus, .co-calc-champs select:focus { outline: 2px solid var(--or); border-color: var(--or); }
+.co-calc-boutons { display: flex; flex-wrap: wrap; gap: 8px; }
+.co-calc-boutons button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--marine); border-radius: 4px; background: #fff; font-weight: 700; font-size: 14px; color: var(--marine); }
+.co-calc-boutons button:last-child { border-color: var(--trait); color: var(--taupe); }
+.co-calc-cible { display: flex; align-items: baseline; gap: 8px; }
+.co-calc-cible b { font-family: 'Montserrat', sans-serif; font-size: 40px; font-weight: 900; color: var(--marine); letter-spacing: -.02em; }
+.co-calc-cible span { font-size: 15px; color: var(--taupe); font-weight: 700; }
+.co-calc-tab { width: 100%; border-collapse: collapse; font-size: 15px; }
+.co-calc-tab th { text-align: left; font-weight: 700; padding: 7px 0; }
+.co-calc-tab td { text-align: right; padding: 7px 0 7px 8px; font-variant-numeric: tabular-nums; }
+.co-calc-tab thead td { font-size: 11px; font-weight: 700; color: var(--taupe); text-transform: uppercase; letter-spacing: .06em; }
+.co-calc-tab tbody tr { border-top: 1px solid var(--trait-clair); }
+.co-calc-tab tr.actif th, .co-calc-tab tr.actif td { color: var(--or-texte); font-weight: 800; }
+.co-calc-tab tr.total { border-top: 2px solid var(--marine); font-weight: 800; }
+#co-liste > .co-onglets { top: 0; }
+.co-masque { display: none; }
+.co-calc-champs .co-calc-repere { font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--taupe); }

@@ -26,7 +26,7 @@
     return lire(CLE_CODE, '');
   }
 
-  var etat = { d: null, client: -1, onglet: 'retours', charge: false, erreur: '' };
+  var etat = { d: null, client: -1, onglet: 'retours', charge: false, erreur: '', vue: 'clients' };
 
   function charger() {
     if (demo()) { return Promise.resolve(donneesDemo()); }
@@ -40,8 +40,13 @@
 
   function demarrer() {
     document.body.classList.add('mode-coach');
-    $('#app').innerHTML = '<div class="ecran co-ecran" id="co-liste"></div><div class="ecran co-ecran cache" id="co-fiche" aria-hidden="true"></div>';
+    $('#app').innerHTML = '<div class="ecran co-ecran" id="co-liste"><div id="co-tete"></div>' +
+      '<div class="co-onglets" role="tablist" id="co-vues"></div><div class="contenu" id="co-clients"></div><div class="contenu co-masque" id="co-calc"></div></div>' +
+      '<div class="ecran co-ecran cache" id="co-fiche" aria-hidden="true"></div>';
     $('#app').addEventListener('click', clic);
+    $('#app').addEventListener('input', calcChange);
+    $('#app').addEventListener('change', calcChange);
+    dessinerVues();
     etat.d = demo() ? null : lire(CLE_DONNEES, null);
     dessiner();
     actualiser();
@@ -71,11 +76,13 @@
   }
 
   function dessinerListe() {
-    var d = etat.d, h = '<header class="bandeau co-bandeau"><div class="ligne"><span>LA TREMPE APP</span><span>Vue coach</span></div>' +
-      '<h1>Mes clients</h1><div class="co-maj">' + (etat.charge ? 'Mise à jour…' : (d && d.genereLe ? 'Mis à jour à ' + heure(d.genereLe) : '')) + '</div>' +
-      '<button type="button" class="co-actu press" data-co="actu" aria-label="Actualiser">' + ACTU + '</button></header><div class="contenu">';
+    var d = etat.d, calc = etat.vue === 'calcul';
+    $('#co-tete').innerHTML = '<header class="bandeau co-bandeau"><div class="ligne"><span>LA TREMPE APP</span><span>Vue coach</span></div>' +
+      '<h1>' + (calc ? 'Calories' : 'Mes clients') + '</h1><div class="co-maj">' + (calc ? 'Calcul rapide, pour n’importe qui' : (etat.charge ? 'Mise à jour…' : (d && d.genereLe ? 'Mis à jour à ' + heure(d.genereLe) : ''))) + '</div>' +
+      (calc ? '' : '<button type="button" class="co-actu press" data-co="actu" aria-label="Actualiser">' + ACTU + '</button>') + '</header>';
+    var h = '';
     if (etat.erreur) { h += '<div class="co-erreur">' + esc(etat.erreur) + '</div>'; }
-    if (!d) { h += '<div class="chargement">' + (etat.charge ? 'Chargement des classeurs…' : 'Aucune donnée.') + '</div></div>'; $('#co-liste').innerHTML = h; return; }
+    if (!d) { h += '<div class="chargement">' + (etat.charge ? 'Chargement des classeurs…' : 'Aucune donnée.') + '</div>'; $('#co-clients').innerHTML = h; return; }
     (d.clients || []).forEach(function (c, i) {
       if (c.erreur) { h += '<div class="bloc"><b>' + esc(c.nom) + '</b><span class="co-erreur">' + esc(c.erreur) + '</span></div>'; return; }
       var r = resume(c), signaux = [];
@@ -91,8 +98,113 @@
         (signaux.length ? '<span class="co-sigs">' + signaux.join('') + '</span>' : '') +
         '<span class="co-fleche">' + DROITE + '</span></button>';
     });
-    h += '<p class="doux co-pied">Consultation seulement : la programmation se fait dans les classeurs.</p></div>';
-    $('#co-liste').innerHTML = h;
+    h += '<p class="doux co-pied">Consultation seulement : la programmation se fait dans les classeurs.</p>';
+    $('#co-clients').innerHTML = h;
+  }
+
+  function dessinerVues() {
+    $('#co-vues').innerHTML = [['clients', 'Mes clients'], ['calcul', 'Calories']].map(function (x) {
+      return '<button type="button" role="tab" class="press' + (etat.vue === x[0] ? ' actif' : '') + '" aria-selected="' + (etat.vue === x[0]) + '" data-co="vue" data-v="' + x[0] + '">' + x[1] + '</button>';
+    }).join('');
+    $('#co-clients').classList.toggle('co-masque', etat.vue !== 'clients');
+    $('#co-calc').classList.toggle('co-masque', etat.vue !== 'calcul');
+    if (etat.vue === 'calcul' && !$('#co-calc').innerHTML) { dessinerCalc(); }
+  }
+
+  // ---------- Calculateur de calories (indépendant des clients, rien n'est écrit dans les classeurs) ----------
+  // Mêmes formules et mêmes tableaux que l'onglet Macronutriments des classeurs.
+  var CLE_CALC = 'trempe_coach_calcul';
+  var NIVEAUX = [['Sédentaire', 1.2, 'Peu ou pas de sport, métier assis'], ['Légèrement actif', 1.375, '1 à 3 séances par semaine'],
+    ['Modérément actif', 1.55, '3 à 5 séances par semaine'], ['Très actif', 1.725, '6 à 7 séances par semaine'],
+    ['Extrêmement actif', 1.9, 'Sport tous les jours et métier physique, ou 2 séances par jour']];
+  var OBJECTIFS = [['Déficit 500 kcal', -500], ['Déficit 200 kcal', -200], ['Maintien', 0], ['Surplus 200 kcal', 200], ['Surplus 500 kcal', 500]];
+  var CALC_DEFAUT = { sexe: 'Homme', age: null, taille: null, poids: null, activite: 'Modérément actif', objectif: 'Maintien', proteines: 1.8, lipides: 1, glucides: null };
+  var nombre = function (v) { var n = parseFloat(String(v === undefined || v === null ? '' : v).replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? null : n; };
+  var fr = function (v, dec) { return v === null || v === undefined || isNaN(v) ? '–' : Number(v).toLocaleString('fr-FR', { minimumFractionDigits: dec || 0, maximumFractionDigits: dec || 0 }); };
+  var arrondi = function (v, dec) { var k = Math.pow(10, dec || 0); return Math.round(v * k) / k; };
+  var calc = null;
+  function calcReglages() {
+    if (!calc) { calc = Object.assign({}, CALC_DEFAUT, lire(CLE_CALC, {})); }
+    return calc;
+  }
+
+  function calcul(r) {
+    var p = r.poids, t = r.taille, a = r.age, coef = null, ajust = 0;
+    NIVEAUX.forEach(function (x) { if (x[0] === r.activite) { coef = x[1]; } });
+    OBJECTIFS.forEach(function (x) { if (x[0] === r.objectif) { ajust = x[1]; } });
+    var o = { coef: coef, ajust: ajust };
+    o.basale = p !== null && t !== null && a !== null ? Math.round(10 * p + 6.25 * t - 5 * a + (r.sexe === 'Homme' ? 5 : -161)) : null;
+    o.maintien = o.basale !== null && coef !== null ? Math.round(coef * o.basale) : null;
+    o.cibles = o.maintien !== null ? o.maintien + ajust : null;
+    o.scenarios = OBJECTIFS.map(function (x) { return [x[0], o.maintien !== null ? o.maintien + x[1] : null]; });
+    var g = function (k) { return p !== null && r[k] !== null ? Math.round(r[k] * p) : null; };
+    o.gP = g('proteines'); o.gL = g('lipides'); o.gG = g('glucides');
+    o.kP = o.gP !== null ? o.gP * 4 : null; o.kL = o.gL !== null ? o.gL * 9 : null; o.kG = o.gG !== null ? o.gG * 4 : null;
+    var ks = [o.kP, o.kL, o.kG].filter(function (v) { return v !== null; });
+    o.total = ks.length ? ks.reduce(function (s, v) { return s + v; }, 0) : null;
+    var gs = [o.gP, o.gL, o.gG].filter(function (v) { return v !== null; });
+    o.gTotal = gs.length ? gs.reduce(function (s, v) { return s + v; }, 0) : null;
+    o.pct = function (k) { return k !== null && o.total ? Math.round(k / o.total * 100) : null; };
+    o.ecart = o.total !== null && o.cibles !== null && o.kG !== null ? o.total - o.cibles : null;
+    o.glucCible = o.cibles !== null && p && o.kP !== null && o.kL !== null ? arrondi(Math.max(0, (o.cibles - o.kP - o.kL) / 4) / p, 1) : null;
+    o.fibres = o.total !== null ? Math.round(o.total / 1000 * 14) : null;
+    o.eau = p !== null ? arrondi(p * 0.035, 1) : null;
+    return o;
+  }
+
+  function dessinerCalc() {
+    var r = calcReglages();
+    var choix = function (champ, liste) {
+      return '<select data-calc="' + champ + '">' + liste.map(function (x) { return '<option' + (x[0] === r[champ] ? ' selected' : '') + '>' + esc(x[0]) + '</option>'; }).join('') + '</select>';
+    };
+    var saisie = function (champ, pas, ph) { return '<input type="number" inputmode="decimal" step="' + pas + '" min="0" placeholder="' + ph + '" data-calc="' + champ + '" value="' + (r[champ] === null || r[champ] === undefined ? '' : r[champ]) + '">'; };
+    $('#co-calc').innerHTML = '<section class="bloc"><h2 class="rubrique">La personne</h2><div class="co-calc-champs">' +
+        '<label><span>Sexe</span>' + choix('sexe', [['Homme'], ['Femme']]) + '</label>' +
+        '<label><span>Âge (ans)</span>' + saisie('age', '1', '30') + '</label>' +
+        '<label><span>Taille (cm)</span>' + saisie('taille', '1', '175') + '</label>' +
+        '<label><span>Poids (kg)</span>' + saisie('poids', '0.1', '70') + '</label>' +
+        '<label class="large"><span>Niveau d’activité</span>' + choix('activite', NIVEAUX) + '<small class="co-calc-repere" id="co-calc-repere"></small></label>' +
+        '<label class="large"><span>Objectif</span>' + choix('objectif', OBJECTIFS) + '</label>' +
+      '</div></section>' +
+      '<section class="bloc"><h2 class="rubrique">Macros (g par kg de poids)</h2><div class="co-calc-champs trois">' +
+        '<label><span>Protéines</span>' + saisie('proteines', '0.1', '1,8') + '</label>' +
+        '<label><span>Lipides</span>' + saisie('lipides', '0.1', '1') + '</label>' +
+        '<label><span>Glucides</span>' + saisie('glucides', '0.1', 'auto') + '</label>' +
+      '</div><div class="co-calc-boutons"><button type="button" class="press" data-co="calc-gluc">Glucides pour coller à la cible</button>' +
+        '<button type="button" class="press" data-co="calc-raz">Tout effacer</button></div></section>' +
+      '<div id="co-calc-res"></div>' +
+      '<p class="doux co-pied">Calcul rapide : rien n’est écrit dans les classeurs. Dépense basale : formule de Mifflin-St Jeor, comme l’onglet Macronutriments.</p>';
+    calcResultats();
+  }
+
+  function calcResultats() {
+    var r = calcReglages(), o = calcul(r), ec = o.ecart;
+    NIVEAUX.forEach(function (x) { if (x[0] === r.activite) { $('#co-calc-repere').textContent = x[2]; } });
+    var ligne = function (nom, gkg, g, k) { return '<tr><th>' + nom + '</th><td>' + fr(gkg, 1) + '</td><td>' + fr(g) + '</td><td>' + fr(k) + '</td><td>' + (o.pct(k) === null ? '–' : o.pct(k) + ' %') + '</td></tr>'; };
+    if (o.basale === null) { $('#co-calc-res').innerHTML = '<div class="vide">Renseigne l’âge, la taille et le poids.</div>'; return; }
+    $('#co-calc-res').innerHTML = '<section class="bloc"><h2 class="rubrique">Calories</h2>' +
+      '<div class="co-calc-cible"><b>' + fr(o.cibles) + '</b><span>kcal / jour visées</span></div>' +
+      '<div class="co-puces">' + puce('Dépense basale', fr(o.basale) + ' kcal') + puce('Maintien', fr(o.maintien) + ' kcal') +
+        puce('Ajustement', (o.ajust > 0 ? '+' : '') + fr(o.ajust) + ' kcal') + '</div>' +
+      '<table class="co-calc-tab"><tbody>' + o.scenarios.map(function (x) {
+        return '<tr' + (x[0] === r.objectif ? ' class="actif"' : '') + '><th>' + esc(x[0]) + '</th><td>' + fr(x[1]) + ' kcal</td></tr>';
+      }).join('') + '</tbody></table></section>' +
+      '<section class="bloc"><h2 class="rubrique">Apports journaliers</h2><table class="co-calc-tab"><thead><tr><th></th><td>g/kg</td><td>g</td><td>kcal</td><td>%</td></tr></thead><tbody>' +
+        ligne('Protéines', r.proteines, o.gP, o.kP) + ligne('Lipides', r.lipides, o.gL, o.kL) + ligne('Glucides', r.glucides, o.gG, o.kG) +
+        '<tr class="total"><th>Total</th><td></td><td>' + fr(o.gTotal) + '</td><td>' + fr(o.total) + '</td><td>' + (o.total ? '100 %' : '–') + '</td></tr></tbody></table></section>' +
+      '<section class="bloc"><h2 class="rubrique">Contrôle</h2><div class="co-puces">' +
+        puce('Écart avec la cible', ec === null ? '–' : (ec > 0 ? '+' : '') + fr(ec) + ' kcal') +
+        puce('Glucides pour la cible', fr(o.glucCible, 1) + ' g/kg') + puce('Fibres (repère)', fr(o.fibres) + ' g / jour') + puce('Eau (repère)', fr(o.eau, 1) + ' L / jour') + '</div>' +
+        (ec !== null ? '<div class="co-ecart ' + (Math.abs(ec) <= 100 ? 'vert">Écart dans les ±100 kcal.' : 'rouge">Écart de plus de 100 kcal avec la cible.') + '</div>' : '') + '</section>';
+  }
+
+  function calcChange(e) {
+    var el = e.target.closest('[data-calc]');
+    if (!el) { return; }
+    var r = calcReglages(), k = el.getAttribute('data-calc');
+    r[k] = el.tagName === 'SELECT' ? el.value : nombre(el.value);
+    ecrire(CLE_CALC, r);
+    calcResultats();
   }
 
   // ---------- Fiche d'un client ----------
@@ -246,6 +358,9 @@
       history.pushState({ coFiche: 1 }, '');
     }
     if (a === 'fermer') { history.back(); }
+    if (a === 'vue') { etat.vue = b.getAttribute('data-v'); dessinerListe(); dessinerVues(); $('#co-liste').scrollTop = 0; }
+    if (a === 'calc-gluc') { var o = calcul(calcReglages()); if (o.glucCible !== null) { calc.glucides = o.glucCible; ecrire(CLE_CALC, calc); dessinerCalc(); } }
+    if (a === 'calc-raz') { calc = Object.assign({}, CALC_DEFAUT); ecrire(CLE_CALC, calc); dessinerCalc(); }
     if (a === 'onglet') { etat.onglet = b.getAttribute('data-o'); dessinerFiche(); $('#co-fiche').scrollTop = 0; }
   }
   window.addEventListener('popstate', function () {
