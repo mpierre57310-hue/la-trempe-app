@@ -405,3 +405,19 @@ h1, h2, h3 { margin: 0; }
 .rpe-ex { display: flex; flex-direction: column; gap: 8px; }
 .rpe-ex .lib { font-weight: 700; color: var(--marine); }
 .rpe-ex .puce.vise { border-color: var(--or); }
+
+/* 1.2.8 (05/12) : questions du formulaire dans le retour, carte Mon cycle, semaine prochaine, vidéo intégrée */
+.sous-titre-retour { margin: 22px 0 8px; }
+.encadre-cycle { border: 2px solid #EDE3EA; border-radius: 4px; padding: 4px 14px 4px; margin: 4px 0 16px; background: #EDE3EA33; }
+.puce.puce-texte { font-size: 14px; padding: 6px 8px; line-height: 1.2; }
+.jour.sp { cursor: default; }
+.sp-resume { display: block; font-size: 13px; font-weight: 400; }
+.sp-muscu { margin: 10px 0 0; }
+.sp-muscu summary { font-weight: 800; color: var(--marine); cursor: pointer; padding: 8px 0; }
+.sp-muscu ul { margin: 4px 0 8px; padding-left: 18px; }
+.sp-muscu li { margin: 4px 0; line-height: 1.4; }
+.video-integree { position: relative; width: 100%; aspect-ratio: 16 / 9; margin: 8px 0 12px; border-radius: 4px; overflow: hidden; background: #000; }
+.video-integree iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.carte-cycle { border-left: 4px solid #EDE3EA; padding-left: 14px; }
+.cycle-phase { font-weight: 700; color: var(--marine); margin-top: 6px; }
+.cycle-conseil { margin: 6px 0; font-size: 16px; line-height: 1.5; }

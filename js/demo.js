@@ -153,9 +153,21 @@ window.TREMPE_DEMO = function () {
     retour: {
       seancesPrevues: p.seances.map(function (s) { return s.libelleListe; }),
       types: p.types,
-      typeParDefaut: p.typeParDefaut
+      typeParDefaut: p.typeParDefaut,
+      // 05/12 : questions du formulaire hors écran (cycle pour une femme, question ajoutée par le coach)
+      questions: [{ id: '901', titre: 'Hydratation pendant la séance', aide: '', type: 'choix', requis: false, choix: ['Bonne', 'Moyenne', 'Insuffisante'], cycle: false }]
+        .concat(p.client.femme ? [
+          { id: '902', titre: 'Date du premier jour de tes dernières règles', aide: 'Seulement si elles ont commencé depuis ton dernier retour.', type: 'date', requis: false, cycle: true },
+          { id: '903', titre: 'Symptômes liés au cycle', aide: '', type: 'cases', requis: false, choix: ['Fatigue', 'Douleurs', 'Ballonnements', 'Aucun'], cycle: true }
+        ] : [])
     },
-    mesures: { pesee: p.pesee },
+    mesures: { pesee: p.pesee ? { faites: p.pesee.faites, objectif: p.pesee.objectif, freq: 'semaine' } : null,
+               mensurations: { faites: 0, objectif: 1, freq: 'mois' } },
+    monCycle: p.client.femme ? { actif: true, dernieres: jj(jourN(-18)) + '/' + jourN(-18).getFullYear(), prochaines: jj(jourN(10)) + '/' + jourN(10).getFullYear(), phase: 'Lutéale', jour: '19' } : null,
+    semaineProchaine: { lundi: jj(jourN(7)), muscu: [], jours: [
+      { jour: 'Mar. ' + jj(jourN(8)), seances: [{ type: 'course', nom: 'Test VMA 2,4 km', resume: 'Échauffement 20 min puis 2,4 km à fond · Z5' }] },
+      { jour: 'Jeu. ' + jj(jourN(10)), seances: [{ type: 'course', nom: 'Endurance fondamentale', resume: '40 min · Z2' }] },
+      { jour: 'Dim. ' + jj(jourN(13)), seances: [{ type: 'course', nom: 'Sortie longue', resume: '1 h 10 · Z2' }] }] },
     macros: { kcal: 2650, proteines: 150, lipides: 80, glucides: 330 },
     // Coches de l'onglet Affichage : tout est coché ; ?masquer=minuteur,zones,… décoche des lignes pour essayer.
     affichage: (function () {

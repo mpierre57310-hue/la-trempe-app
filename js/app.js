@@ -139,7 +139,7 @@
     var h = '';
     h += '<header class="bandeau"><div class="ligne"><span>' + esc(d.semaine && d.semaine.libelle) + '</span><span>' + esc(JOURS_LONGS[auj.getDay()] + ' ' + auj.getDate() + ' ' + MOIS[auj.getMonth()]) + '</span></div>' +
       '<h1>Bonjour<br>' + esc(d.client && d.client.prenom) + '.</h1>' +
-      (aff('cycle') && d.cycle && d.cycle.phase ? '<div class="cycle">' + esc(d.cycle.phase) + '</div>' : '') + '</header>';
+      (aff('cycle') && d.cycle && d.cycle.phase && !d.monCycle ? '<div class="cycle">' + esc(d.cycle.phase) + '</div>' : '') + '</header>';
     h += '<main class="contenu">';
     if (d.demo && window.TREMPE_DEMO_PROFILS) {
       h += '<div class="bloc"><span class="rubrique">Démo · profil</span><div class="puces d3" style="margin-top:8px">' +
@@ -191,7 +191,8 @@
     if (d.message && aff('motCoach')) {
       h += '<section class="bloc"><h2 class="rubrique">Le mot du coach</h2><p class="citation">« ' + esc(d.message) + ' »</p></section>';
     }
-    if (aff('cycle') && aff('conseil') && d.cycle && d.cycle.conseil) {
+    if (aff('cycle') && d.monCycle) { h += blocMonCycle(d.monCycle); }
+    if (aff('cycle') && aff('conseil') && d.cycle && d.cycle.conseil && !d.monCycle) {
       h += '<section class="bloc"><h2 class="rubrique">Repère du cycle</h2><p style="margin:0;font-size:16px;line-height:1.5">' + esc(d.cycle.conseil) + '</p></section>';
     }
 
@@ -209,18 +210,77 @@
       h += '</section>';
     }
 
-    if (aff('rappel') && aff('mesures') && d.mesures && d.mesures.pesee && d.mesures.pesee.objectif) {
-      var p = d.mesures.pesee;
-      if (p.faites < p.objectif) {
-        h += '<button type="button" class="lien-ligne press" data-action="mesures"><span class="t"><b>Pesée à faire</b><span class="doux">' + p.faites + ' / ' + p.objectif + ' cette semaine</span></span>' + ICONE.droite + '</button>';
-      }
+    // Rappel des mesures (05/12) : pesées et mensurations, selon les nombres et fréquences de l'onglet Affichage
+    if (aff('rappel') && aff('mesures') && d.mesures) {
+      var PERIODE = { jour: 'aujourd’hui', semaine: 'cette semaine', mois: 'ce mois-ci' };
+      [['pesee', 'pesees', 'Pesée à faire'], ['mensurations', 'mensurations', 'Mensurations à faire']].forEach(function (x) {
+        var p = d.mesures[x[0]];
+        if (!aff(x[1]) || !p || !p.objectif || p.faites >= p.objectif) { return; }
+        h += '<button type="button" class="lien-ligne press" data-action="mesures"><span class="t"><b>' + x[2] + '</b><span class="doux">' + p.faites + ' / ' + p.objectif + ' ' + (PERIODE[p.freq] || PERIODE.semaine) + '</span></span>' + ICONE.droite + '</button>';
+      });
     }
+
+    if (aff('semaineProchaine') && d.semaineProchaine) { h += blocSemaineProchaine(d.semaineProchaine); }
 
     h += blocApports(d.macros);
     h += blocNotifications();
     h += blocInstallation();
     h += '</main>';
     el.innerHTML = h;
+  }
+
+  // ---------- Encart « La semaine prochaine » (05/12, comme l'ancienne appli : du vendredi au passage du lundi) ----------
+  function blocSemaineProchaine(sp) {
+    var jours = (sp.jours || []).filter(function (j) { return j.seances && j.seances.length; });
+    if (!jours.length && !(sp.muscu || []).length) { return ''; }
+    var h = '<section class="bloc"><h2 class="rubrique" style="margin-bottom:6px">La semaine prochaine' + (sp.lundi ? ' · lundi ' + esc(sp.lundi) : '') + '</h2>';
+    jours.forEach(function (j) {
+      j.seances.forEach(function (x, k) {
+        h += '<div class="jour sp"><span class="j">' + (k ? '' : esc(j.jour)) + '</span>' +
+          '<span class="trait" style="background:' + (x.type === 'muscu' ? 'var(--muscu)' : 'var(--course)') + '"></span>' +
+          '<span class="n">' + esc(x.nom) + (x.resume ? '<span class="doux sp-resume">' + esc(x.resume) + '</span>' : '') + '</span></div>';
+      });
+    });
+    (sp.muscu || []).forEach(function (m) {
+      if (!(m.exos || []).length) { return; }
+      h += '<details class="sp-muscu"><summary>' + esc(m.nom) + ' · ' + m.exos.length + ' exercice' + (m.exos.length > 1 ? 's' : '') + '</summary><ul>' +
+        m.exos.map(function (e) { return '<li><b>' + esc(e.nom) + '</b>' + [e.volume, e.charge, e.repos ? 'repos ' + e.repos : ''].filter(function (t) { return t; }).map(function (t) { return ' · ' + esc(t); }).join('') + '</li>'; }).join('') +
+        '</ul></details>';
+    });
+    return h + '</section>';
+  }
+
+  // ---------- Carte « Mon cycle » (05/12, reprise de l'ancienne appli : Cycles.html / Cycle.js) ----------
+  // Phase et jour du cycle, conseil, dernières et prochaines règles, et saisie de la date de début des règles
+  // (aujourd'hui ou un jour passé, 60 jours au plus), écrite dans la fiche cycle de l'onglet Coach (appDeclarerRegles).
+  function blocMonCycle(c) {
+    var d = etat.d || {}, auj = isoDe(new Date());
+    var min = new Date(); min.setHours(12, 0, 0, 0); min.setDate(min.getDate() - 60);
+    var h = '<section class="bloc carte-cycle" aria-label="Mon cycle"><h2 class="rubrique">Mon cycle</h2>';
+    if (c.phase) { h += '<div class="cycle-phase">Phase : ' + esc(c.phase) + (c.jour ? ' (jour ' + esc(c.jour) + ')' : '') + '</div>'; }
+    if (aff('conseil') && d.cycle && d.cycle.conseil) { h += '<p class="cycle-conseil">' + esc(d.cycle.conseil) + '</p>'; }
+    var dates = [c.dernieres ? 'Dernières règles notées : ' + c.dernieres : '', c.prochaines ? 'Prochaines règles estimées : ' + c.prochaines : ''].filter(function (x) { return x; });
+    if (dates.length) { h += '<div class="doux">' + dates.map(esc).join('<br>') + '</div>'; }
+    h += '<div class="champ" style="margin-top:12px"><label for="regles-date">Mes règles ont commencé le</label>' +
+      '<input type="date" id="regles-date" value="' + esc(etat.reglesDate || auj) + '" max="' + auj + '" min="' + isoDe(min) + '">' +
+      '<span class="aide">Le premier jour de tes règles : aujourd’hui, ou un jour passé si tu as oublié. Tes phases et la date des prochaines règles se recalculent.</span></div>' +
+      '<button type="button" class="btn centre press" data-action="regles-enregistrer"' + (etat.reglesEnvoi ? ' disabled' : '') + '>' + (etat.reglesEnvoi ? 'Enregistrement…' : 'Enregistrer') + '</button>';
+    return h + '</section>';
+  }
+  function enregistrerRegles() {
+    var el = $('#regles-date'), v = el ? el.value : '';
+    if (!v) { toast('Choisis la date du premier jour de tes règles.'); return; }
+    if (v > isoDe(new Date())) { toast('Choisis aujourd’hui ou un jour passé.'); return; }
+    etat.reglesDate = v; etat.reglesEnvoi = true; dessinerAccueil();
+    var enLigne = navigator.onLine !== false;
+    Api.envoyer('regles', { date: v }).then(function (res) {
+      etat.reglesEnvoi = false; etat.reglesDate = '';
+      if (Api._erreurs.length) { dessinerAccueil(); toast(Api._erreurs.shift()); return; }
+      if (res && res.restants) { dessinerAccueil(); toast('Pas de réseau : la date partira dès que le réseau revient.'); return; }
+      toast('Enregistré : règles le ' + v.split('-').reverse().join('/') + '. Tes phases sont recalculées.');
+      actualiser();   // phase, conseil et dates recalculés par le classeur
+    });
+    if (!enLigne) { toast('Pas de réseau : la date partira dès que le réseau revient.'); }
   }
 
   // ---------- Encart « Ma semaine » (Plan annuel : type de semaine, période, semaine x / nb) ----------
@@ -265,7 +325,7 @@
         return '<span class="sem t-' + kk + (String(f.numero) === String(p.numero) ? ' actuelle' : '') + '"><b>' + esc(f.numero) + '</b>' + esc((TYPES_SEMAINE[kk] ? f.type : f.type || '').slice(0, 1).toUpperCase() + String(f.type || '').slice(1, 3).toLowerCase()) + '</span>';
       }).join('') + '</div>';
     }
-    if (p.prochaine && aff('semaineProchaine')) { h += '<div class="doux">Semaine prochaine : <b style="color:var(--noir)">' + esc(p.prochaine) + '</b></div>'; }
+    // 05/12 (accord du coach) : ligne « Semaine prochaine : … » retirée, doublon de l'encart « La semaine prochaine »
     return h + '</section>';
   }
 
@@ -424,7 +484,8 @@
     }
     if (aff('consignes') && e.consignes) { h += '<p>' + esc(e.consignes) + '</p>'; }
     if (aff('precedente') && e.precCommentaire) { h += '<p class="doux">Semaine précédente : ' + esc(e.precCommentaire) + '</p>'; }
-    if (aff('videos') && e.video) { h += '<a class="btn clair press" href="' + esc(e.video) + '" target="_blank" rel="noopener">Voir la vidéo' + ICONE.droite + '</a>'; }
+    if (aff('videos') && e.videoIntegree) { h += '<div class="video-integree"><iframe src="' + esc(e.videoIntegree) + '" title="Vidéo : ' + esc(e.exercice) + '" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>'; }
+    else if (aff('videos') && e.video) { h += '<a class="btn clair press" href="' + esc(e.video) + '" target="_blank" rel="noopener">Voir la vidéo' + ICONE.droite + '</a>'; }
     h += '<button type="button" class="coche press' + (e.fait ? ' oui' : '') + '" data-action="cocher" data-i="' + i + '" aria-pressed="' + (e.fait ? 'true' : 'false') + '">' +
       '<span class="boite">' + ICONE.coche + '</span>' + (e.fait ? 'Objectif atteint' : 'Marquer l’objectif atteint') + '</button>';
     if (avecRpe) {
@@ -737,7 +798,7 @@
     return Object.keys(b).map(function (k) { return b[k]; }).sort(function (x, y) { return (y.gardeLe || 0) - (x.gardeLe || 0); });
   }
   function retourSaisi(r) {
-    return !!(r && (r.duree && !r.dureeAuto || r.rpe || r.sommeil || r.objectif || String(r.commentaire || '').trim() || r.distance || r.fcMoy || r.fcMax || r.allure || r.realise !== r.prevuTexte || r.douleur === 'Oui' || r.tTemps || r.tFc || r.tDist || Object.keys(r.tp || {}).some(function (k) { return r.tp[k]; })));
+    return !!(r && (r.duree && !r.dureeAuto || r.rpe || r.sommeil || r.objectif || String(r.commentaire || '').trim() || r.distance || r.fcMoy || r.fcMax || r.allure || r.realise !== r.prevuTexte || r.douleur === 'Oui' || r.tTemps || r.tFc || r.tDist || Object.keys(r.tp || {}).some(function (k) { return r.tp[k]; }) || Object.keys(r.supp || {}).some(function (k) { var v = r.supp[k]; return Array.isArray(v) ? v.length : v; })));
   }
 
   function ouvrirRetour(seance, cleBrouillon) {
@@ -759,7 +820,7 @@
         type: sp ? typeDeSeance(sp, d) : ((d.retour && d.retour.typeParDefaut) || ''),
         duree: minutesChrono(sp) || '', dureeAuto: !!minutesChrono(sp), rpe: null, sommeil: null, douleur: 'Non', ou: '', intensite: null,
         distance: '', denivele: '', fcMoy: '', fcMax: '', allure: '', objectif: null, commentaire: '',
-        tTemps: '', tFc: '', tDist: '', tp: {}
+        tTemps: '', tFc: '', tDist: '', tp: {}, supp: {}
       };
     }
     dessinerRetour();
@@ -879,11 +940,41 @@
       h += '<div class="champ"><label for="r-ou">Où ?</label><input id="r-ou" data-champ="ou" value="' + esc(r.ou) + '" placeholder="Genou gauche"></div>';
       h += '<div class="champ"><span class="lib">Intensité de la douleur (1 à 10)</span>' + puces('intensite', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], r.intensite) + '</div>';
     }
+    // Questions du formulaire que l'écran ne pose pas (05/12) : questions ajoutées par le coach, puis « Mon cycle »
+    var qs = (d.retour && d.retour.questions) || [];
+    var qAutres = qs.filter(function (q) { return !q.cycle; }), qCycle = aff('cycle') && !d.monCycle ? qs.filter(function (q) { return q.cycle; }) : [];
+    if (qAutres.length) { h += '<h3 class="rubrique sous-titre-retour">Autres questions</h3>' + qAutres.map(function (q) { return questionSupp(q, r); }).join(''); }
+    if (qCycle.length) {
+      h += '<div class="encadre-cycle"><h3 class="rubrique sous-titre-retour">Mon cycle</h3><span class="aide">Réponds seulement si quelque chose a changé depuis ton dernier retour (par exemple tes nouvelles règles).</span>' +
+        qCycle.map(function (q) { return questionSupp(q, r); }).join('') + '</div>';
+    }
     // Type : automatique d'après la séance choisie ; demandé seulement pour une séance non prévue
     h += '<button type="button" class="btn centre press" data-action="envoyer-retour">Envoyer mon retour</button>';
     h += '<button type="button" class="btn clair centre press" data-action="retour-plus-tard">Faire mon retour plus tard</button>';
     $('#panneau-corps').innerHTML = h;
     ajusterHauteur($('#r-realise'));
+  }
+  // Une question du formulaire Google (texte, paragraphe, date, choix, cases, échelle), réponse gardée dans r.supp[id]
+  function questionSupp(q, r) {
+    var v = (r.supp || {})[q.id], id = 'r-q' + q.id;
+    var lib = esc(q.titre) + (q.requis && !q.cycle ? ' *' : '');
+    var aide = q.aide ? '<span class="aide">' + esc(q.aide) + '</span>' : '';
+    if (q.type === 'texte' || q.type === 'date') {
+      return '<div class="champ"><label for="' + id + '">' + lib + '</label><input id="' + id + '" type="' + (q.type === 'date' ? 'date' : 'text') + '" data-supp="' + esc(q.id) + '" value="' + esc(v || '') + '">' + aide + '</div>';
+    }
+    if (q.type === 'paragraphe') {
+      return '<div class="champ"><label for="' + id + '">' + lib + '</label><textarea id="' + id + '" data-supp="' + esc(q.id) + '">' + esc(v || '') + '</textarea>' + aide + '</div>';
+    }
+    var vals = q.type === 'echelle' ? [] : (q.choix || []);
+    if (q.type === 'echelle') { for (var n = Number(q.min) || 0; n <= (Number(q.max) || 0); n++) { vals.push(String(n)); } }
+    var multi = q.type === 'cases';
+    var cols = vals.length === 2 ? 'd2' : (vals.length === 3 ? 'd3' : (vals.every(function (x) { return String(x).length <= 3; }) ? '' : 'd2'));
+    var h = '<div class="champ"><span class="lib">' + lib + '</span>' + (q.type === 'echelle' && (q.gauche || q.droite) ? '<span class="aide">' + esc(q.min + ' ' + (q.gauche || '') + ' · ' + q.max + ' ' + (q.droite || '')) + '</span>' : '') +
+      '<div class="puces ' + cols + '">' + vals.map(function (x) {
+        var choisi = multi ? (v || []).indexOf(String(x)) >= 0 : String(v) === String(x);
+        return '<button type="button" class="puce press puce-texte" data-action="supp-' + (multi ? 'case' : 'choix') + '" data-q="' + esc(q.id) + '" data-v="' + esc(x) + '" aria-pressed="' + (choisi ? 'true' : 'false') + '">' + esc(x) + '</button>';
+      }).join('') + '</div>' + aide + '</div>';
+    return h;
   }
   function ajusterHauteur(t) { if (!t) { return; } t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 4, 320) + 'px'; }
 
@@ -926,6 +1017,11 @@
       });
       if (manque) { dessinerRetour('Indique ton résultat au test « ' + manque + ' », ou décoche-le.'); return; }
     }
+    var qsReq = ((etat.d && etat.d.retour && etat.d.retour.questions) || []).filter(function (q) {
+      var v = (r.supp || {})[q.id];
+      return q.requis && !q.cycle && (v === undefined || v === '' || (Array.isArray(v) && !v.length));
+    });
+    if (qsReq.length) { dessinerRetour('Réponds à la question « ' + qsReq[0].titre + ' ».'); return; }
     var nom = autre ? 'Autre séance' : (sp ? sp.nom : r.prevue.replace(/^\d\d\/\d\d\s*–\s*/, ''));
     var envoi = {
       date: r.date, nom: nom, prevue: r.prevue, type: r.type, duree: nombre(r.duree), rpe: r.rpe,
@@ -935,7 +1031,8 @@
       sommeil: r.sommeil || '', douleur: r.douleur, ou: r.douleur === 'Oui' ? r.ou : '', intensite: r.douleur === 'Oui' ? (r.intensite || '') : '',
       commentaire: r.commentaire, objectif: r.objectif || '',
       distance: course ? nombre(r.distance) : '', denivele: course ? nombre(r.denivele) : '',
-      fcMoy: course ? nombre(r.fcMoy) : '', fcMax: course ? nombre(r.fcMax) : ''
+      fcMoy: course ? nombre(r.fcMoy) : '', fcMax: course ? nombre(r.fcMax) : '',
+      supp: r.supp || {}   // questions du formulaire hors écran (cycle, questions ajoutées par le coach)
     };
     var enLigne = navigator.onLine !== false;
     Api.envoyer('retour', envoi).then(function (res) {
@@ -1022,6 +1119,20 @@
       $('#panneau-corps').scrollTop = hautT;
       return;
     }
+    if ((a === 'supp-choix' || a === 'supp-case') && etat.retour) {
+      var q = b.getAttribute('data-q'), vq = b.getAttribute('data-v');
+      etat.retour.supp = etat.retour.supp || {};
+      if (a === 'supp-case') {
+        var l = [].concat(etat.retour.supp[q] || []), k2 = l.indexOf(vq);
+        if (k2 >= 0) { l.splice(k2, 1); } else { l.push(vq); }
+        etat.retour.supp[q] = l;
+      } else { etat.retour.supp[q] = etat.retour.supp[q] === vq ? '' : vq; }   // toucher le choix déjà pris l'enlève
+      var hautQ = $('#panneau-corps').scrollTop;
+      dessinerRetour();
+      $('#panneau-corps').scrollTop = hautQ;
+      return;
+    }
+    if (a === 'regles-enregistrer') { enregistrerRegles(); return; }
     if (a === 'ouvrir-seance') { ouvrirSeance(b.getAttribute('data-id')); }
     else if (a === 'fermer-seance') { fermerSeance(); }
     else if (a === 'apports') { etat.apportsOuverts = !etat.apportsOuverts; dessinerAccueil(); }
@@ -1067,6 +1178,8 @@
 
   function surSaisie(ev) {
     var t = ev.target;
+    var sq = t.getAttribute('data-supp');
+    if (sq && etat.retour) { etat.retour.supp = etat.retour.supp || {}; etat.retour.supp[sq] = t.value; return; }
     var champ = t.getAttribute('data-champ');
     if (champ && etat.retour) {
       etat.retour[champ] = t.value;
