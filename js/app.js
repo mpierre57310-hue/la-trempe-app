@@ -122,6 +122,8 @@
 
   // ---------- Accueil ----------
   function seances() { return (etat.d && etat.d.seances) || []; }
+  // Coches de la partie APPLI de l'onglet Affichage du classeur (04/12) : false = masqué ; absente = affiché.
+  function aff(k) { var a = etat.d && etat.d.affichage; return !a || a[k] !== false; }
   function seanceDuJour() {
     var l = seances();
     var auj = l.filter(function (s) { return s.statut === "Aujourd'hui"; })[0];
@@ -137,7 +139,7 @@
     var h = '';
     h += '<header class="bandeau"><div class="ligne"><span>' + esc(d.semaine && d.semaine.libelle) + '</span><span>' + esc(JOURS_LONGS[auj.getDay()] + ' ' + auj.getDate() + ' ' + MOIS[auj.getMonth()]) + '</span></div>' +
       '<h1>Bonjour<br>' + esc(d.client && d.client.prenom) + '.</h1>' +
-      (d.cycle && d.cycle.phase ? '<div class="cycle">' + esc(d.cycle.phase) + '</div>' : '') + '</header>';
+      (aff('cycle') && d.cycle && d.cycle.phase ? '<div class="cycle">' + esc(d.cycle.phase) + '</div>' : '') + '</header>';
     h += '<main class="contenu">';
     if (d.demo && window.TREMPE_DEMO_PROFILS) {
       h += '<div class="bloc"><span class="rubrique">Démo · profil</span><div class="puces d3" style="margin-top:8px">' +
@@ -146,14 +148,14 @@
         }).join('') + '</div></div>';
     }
 
-    h += blocSemainePlan(d.plan);
+    if (aff('semaine')) { h += blocSemainePlan(d.plan); }
 
     var attente = Api.enAttente().filter(function (x) { return x.action === 'retour'; }).length;
     if (attente) {
       h += '<div class="bloc"><div class="attente">' + ICONE.nuage + '<span>' + (attente > 1 ? attente + ' retours attendent' : '1 retour attend') + ' le réseau pour partir.</span></div></div>';
     }
     var brs = brouillonsListe();
-    if (brs.length) {
+    if (brs.length && aff('retour')) {
       h += '<section class="bloc"><h2 class="rubrique">Retour à faire</h2>';
       brs.forEach(function (r) {
         var sx = seanceDeLibelle(r.prevue), dx = sx ? dateIso(sx.date) : null;
@@ -162,11 +164,13 @@
       });
       h += '</section>';
     }
-    (d.alertes || []).forEach(function (a) { h += '<div class="bloc"><div class="alerte">' + esc(a) + '</div></div>'; });
+    (aff('alertes') ? d.alertes || [] : []).forEach(function (a) { h += '<div class="bloc"><div class="alerte">' + esc(a) + '</div></div>'; });
 
     var s = seanceDuJour();
-    h += '<section class="bloc fort">';
-    if (s) {
+    if (aff('prochaine') || aff('retour')) { h += '<section class="bloc fort">'; }
+    if (!aff('prochaine')) {
+      // carte « Prochaine séance » décochée : seul le bouton du retour reste
+    } else if (s) {
       var auj2 = s.statut === "Aujourd'hui";
       var dj = dateIso(s.date);
       h += '<div class="etiquette ' + (s.type === 'muscu' ? 'muscu' : 'course') + '">' + (auj2 ? "Aujourd'hui" : 'Prochaine · ' + (dj ? JOURS_LONGS[dj.getDay()].toLowerCase() : '')) + ' · ' + (s.type === 'muscu' ? 'Musculation' : 'Course') + '</div>';
@@ -181,18 +185,18 @@
     } else {
       h += '<div class="etiquette course">Cette semaine</div><h2 class="nom-seance">Pas d’autre séance prévue</h2>';
     }
-    h += '<button type="button" class="btn clair press" data-action="ouvrir-retour">Faire mon retour de séance' + ICONE.haut + '</button>';
-    h += '</section>';
+    if (aff('retour')) { h += '<button type="button" class="btn clair press" data-action="ouvrir-retour">Faire mon retour de séance' + ICONE.haut + '</button>'; }
+    if (aff('prochaine') || aff('retour')) { h += '</section>'; }
 
-    if (d.message) {
+    if (d.message && aff('motCoach')) {
       h += '<section class="bloc"><h2 class="rubrique">Le mot du coach</h2><p class="citation">« ' + esc(d.message) + ' »</p></section>';
     }
-    if (d.cycle && d.cycle.conseil) {
+    if (aff('cycle') && aff('conseil') && d.cycle && d.cycle.conseil) {
       h += '<section class="bloc"><h2 class="rubrique">Repère du cycle</h2><p style="margin:0;font-size:16px;line-height:1.5">' + esc(d.cycle.conseil) + '</p></section>';
     }
 
     var l = seances();
-    if (l.length) {
+    if (l.length && aff('semaine')) {
       h += '<section class="bloc"><h2 class="rubrique" style="margin-bottom:6px">Cette semaine</h2>';
       l.forEach(function (x) {
         var dj = dateIso(x.date);
@@ -205,13 +209,14 @@
       h += '</section>';
     }
 
-    if (d.mesures && d.mesures.pesee && d.mesures.pesee.objectif) {
+    if (aff('rappel') && aff('mesures') && d.mesures && d.mesures.pesee && d.mesures.pesee.objectif) {
       var p = d.mesures.pesee;
       if (p.faites < p.objectif) {
         h += '<button type="button" class="lien-ligne press" data-action="mesures"><span class="t"><b>Pesée à faire</b><span class="doux">' + p.faites + ' / ' + p.objectif + ' cette semaine</span></span>' + ICONE.droite + '</button>';
       }
     }
 
+    h += blocApports(d.macros);
     h += blocNotifications();
     h += blocInstallation();
     h += '</main>';
@@ -260,8 +265,24 @@
         return '<span class="sem t-' + kk + (String(f.numero) === String(p.numero) ? ' actuelle' : '') + '"><b>' + esc(f.numero) + '</b>' + esc((TYPES_SEMAINE[kk] ? f.type : f.type || '').slice(0, 1).toUpperCase() + String(f.type || '').slice(1, 3).toLowerCase()) + '</span>';
       }).join('') + '</div>';
     }
-    if (p.prochaine) { h += '<div class="doux">Semaine prochaine : <b style="color:var(--noir)">' + esc(p.prochaine) + '</b></div>'; }
+    if (p.prochaine && aff('semaineProchaine')) { h += '<div class="doux">Semaine prochaine : <b style="color:var(--noir)">' + esc(p.prochaine) + '</b></div>'; }
     return h + '</section>';
+  }
+
+  // « Mes apports du jour » (onglet Macronutriments) : une ligne repliée en bas de l'accueil, le détail s'ouvre en la touchant.
+  function blocApports(m) {
+    if (!aff('macros') || !m || !m.kcal) { return ''; }
+    var g = function (v) { return v === null || v === undefined || v === '' ? '' : String(Math.round(Number(v) * 10) / 10).replace('.', ',') + ' g'; };
+    var kcal = String(Math.round(Number(m.kcal))).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+    var h = '<button type="button" class="lien-ligne press" data-action="apports" aria-expanded="' + (etat.apportsOuverts ? 'true' : 'false') + '">' +
+      '<span class="t"><b>Mes apports du jour</b><span class="doux">' + esc(kcal) + ' kcal' + (etat.apportsOuverts ? '' : ' · touche pour le détail') + '</span></span>' +
+      '<span class="apports-fleche' + (etat.apportsOuverts ? ' ouverte' : '') + '">' + ICONE.droite + '</span></button>';
+    if (etat.apportsOuverts) {
+      var cases = [['Protéines', g(m.proteines)], ['Lipides', g(m.lipides)], ['Glucides', g(m.glucides)]].filter(function (c) { return c[1]; });
+      h += '<div class="apports-detail">' + (cases.length ? '<div class="cases' + (cases.length === 2 ? ' deux' : '') + '">' + cases.map(function (c) { return '<div class="case"><span>' + c[0] + '</span><b>' + esc(c[1]) + '</b></div>'; }).join('') + '</div>' : '') +
+        '<div class="doux">Recommandations de ton coach, à titre indicatif.</div></div>';
+    }
+    return h;
   }
 
   function estInstallee() { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; }
@@ -280,7 +301,7 @@
 
   function blocNotifications() {
     var N = window.TrempeNotif;
-    if (!N || !N.disponible() || N.etat() !== 'a-demander') { return ''; }
+    if (!N || !N.disponible() || N.etat() !== 'a-demander' || !aff('motCoach')) { return ''; }
     return '<section class="bloc"><h2 class="rubrique">Le mot du coach chaque lundi</h2>' +
       '<button type="button" class="btn clair press" data-action="notifications">Recevoir une notification' + ICONE.cloche + '</button></section>';
   }
@@ -331,20 +352,24 @@
     if (!s) { fermerSeance(); return; }
     noterSeanceOuverte();
     var muscu = s.type === 'muscu';
-    var cartes = muscu ? (s.exercices || []) : (s.parties || []).filter(function (p) { return p.texte || p.zone || p.allure || p.fc; });
+    var cartes = muscu ? (s.exercices || []) : (s.parties || []).filter(function (p) {
+      if (/^Échauffement/i.test(p.titre || '') && !aff('echauffement')) { return false; }
+      if (/^Consignes/i.test(p.titre || '') && !aff('consignes')) { return false; }
+      return p.texte || p.zone || p.allure || p.fc;
+    });
     var faits = muscu ? cartes.filter(function (e) { return e.fait; }).length : 0;
     var dj = dateIso(s.date);
     var h = '<header class="entete"><button type="button" class="retour press" data-action="fermer-seance" aria-label="Retour">' + ICONE.gauche + '</button>' +
       '<div class="t"><span class="type" style="color:' + (muscu ? 'var(--muscu)' : 'var(--course)') + '">' + (muscu ? 'Musculation' : 'Course') + (dj ? ' · ' + JOURS[dj.getDay()] + ' ' + jjmm(dj) : '') + '</span>' +
       '<span class="nom">' + esc(s.nom) + '</span></div>' +
-      (muscu ? '<span class="compte"><span id="compte-faits">' + faits + ' / ' + cartes.length + '</span>' + (texteChrono(s) ? '<button type="button" class="chrono press" id="chrono" data-action="chrono-menu" aria-label="Chrono de la séance : touche deux fois pour le remettre à zéro">' + texteChrono(s) + '</button>' : '') + '</span>' : (s.duree ? '<span class="compte">' + esc(s.duree) + ' min</span>' : '')) + '</header>';
+      (muscu ? '<span class="compte"><span id="compte-faits">' + faits + ' / ' + cartes.length + '</span>' + (aff('minuteur') && texteChrono(s) ? '<button type="button" class="chrono press" id="chrono" data-action="chrono-menu" aria-label="Chrono de la séance : touche deux fois pour le remettre à zéro">' + texteChrono(s) + '</button>' : '') + '</span>' : (s.duree ? '<span class="compte">' + esc(s.duree) + ' min</span>' : '')) + '</header>';
     h += '<nav class="jours-seance" aria-label="Séances de la semaine">' + seances().map(function (x) {
       var dx = dateIso(x.date);
       return '<button type="button" class="press' + (x.type === 'muscu' ? ' m' : ' c') + '" data-action="changer-seance" data-id="' + esc(x.id) + '"' + (String(x.id) === String(s.id) ? ' aria-current="true"' : '') + '>' +
         '<span class="j">' + esc(dx ? JOURS[dx.getDay()] + ' ' + dx.getDate() : '') + '</span><span class="n">' + esc(x.nom) + '</span></button>';
     }).join('') + '</nav>';
-    if (muscu && !texteChrono(s)) { h += '<button type="button" class="btn centre press demarrer-chrono" data-action="chrono-demarrer">Démarrer ma séance' + ICONE.fleche + '</button>'; }
-    if (muscu && s.echauffement) { h += '<div class="echauffement"><b>Échauffement :</b> ' + esc(s.echauffement) + '</div>'; }
+    if (muscu && aff('minuteur') && !texteChrono(s)) { h += '<button type="button" class="btn centre press demarrer-chrono" data-action="chrono-demarrer">Démarrer ma séance' + ICONE.fleche + '</button>'; }
+    if (muscu && aff('echauffement') && s.echauffement) { h += '<div class="echauffement"><b>Échauffement :</b> ' + esc(s.echauffement) + '</div>'; }
     if (!cartes.length) {
       h += '<div class="vide">Le contenu de cette séance n’est pas encore renseigné.</div>';
     } else {
@@ -377,29 +402,38 @@
   }
 
   function carteExercice(e, i) {
-    var prec = e.precResultat ? 'Sem. préc. : ' + e.precResultat : '';
+    var avecRpe = rpeDemande(e);
+    var prec = aff('precedente') && (e.precResultat || (avecRpe && e.precRpe)) ? 'Sem. préc. : ' + [e.precResultat, avecRpe && e.precRpe ? 'RPE ' + e.precRpe : ''].filter(function (x) { return x; }).join(' · ') : '';
     var cases = [];
     if (e.volume) { cases.push(['Volume', e.volume]); }
     if (e.charge) { cases.push(['Charge', e.charge]); }
     if (e.repos) { cases.push(['Repos', e.repos]); }
+    if (avecRpe) { cases.push(['RPE visé', e.rpeVise]); }
     var h = '<article class="carte" aria-label="Exercice ' + (i + 1) + '">' +
       '<div class="haut"><span class="num">' + String(i + 1).padStart(2, '0') + '</span><span class="prec">' + esc(prec) + '</span></div>' +
       '<h3>' + esc(e.exercice) + '</h3>';
     if (cases.length) {
       h += '<div class="cases' + (cases.length === 2 ? ' deux' : '') + '">' + cases.map(function (c) { return '<div class="case"><span>' + c[0] + '</span><b>' + esc(c[1]) + '</b></div>'; }).join('') + '</div>';
     }
-    var nS = nbSeries(e.volume);
+    var nS = aff('minuteur') ? nbSeries(e.volume) : 0;   // coche « Minuteur » : séries et repos
     if (nS) {
       var faitesS = Math.min(e._series || 0, nS);
       h += '<div class="series"><div class="pts">' + Array.from({ length: nS }, function (x, k) { return '<span' + (k < faitesS ? ' class="ok"' : '') + '></span>'; }).join('') + '</div>' +
         '<button type="button" class="btn ' + (faitesS >= nS ? 'clair ' : '') + 'centre press" data-action="serie" data-i="' + i + '"' + (faitesS >= nS ? ' disabled' : '') + '>' +
         (faitesS >= nS ? 'Toutes les séries faites' : 'Série ' + (faitesS + 1) + ' / ' + nS + ' terminée') + '</button></div>';
     }
-    if (e.consignes) { h += '<p>' + esc(e.consignes) + '</p>'; }
-    if (e.precCommentaire) { h += '<p class="doux">Semaine précédente : ' + esc(e.precCommentaire) + '</p>'; }
-    if (e.video) { h += '<a class="btn clair press" href="' + esc(e.video) + '" target="_blank" rel="noopener">Voir la vidéo' + ICONE.droite + '</a>'; }
+    if (aff('consignes') && e.consignes) { h += '<p>' + esc(e.consignes) + '</p>'; }
+    if (aff('precedente') && e.precCommentaire) { h += '<p class="doux">Semaine précédente : ' + esc(e.precCommentaire) + '</p>'; }
+    if (aff('videos') && e.video) { h += '<a class="btn clair press" href="' + esc(e.video) + '" target="_blank" rel="noopener">Voir la vidéo' + ICONE.droite + '</a>'; }
     h += '<button type="button" class="coche press' + (e.fait ? ' oui' : '') + '" data-action="cocher" data-i="' + i + '" aria-pressed="' + (e.fait ? 'true' : 'false') + '">' +
       '<span class="boite">' + ICONE.coche + '</span>' + (e.fait ? 'Objectif atteint' : 'Marquer l’objectif atteint') + '</button>';
+    if (avecRpe) {
+      var vise = String(e.rpeVise).match(/(\d+)\D*$/); vise = vise ? Number(vise[1]) : 0;
+      h += '<div class="rpe-ex"><span class="lib">Difficulté ressentie (RPE)<span class="doux"> · visé : ' + esc(e.rpeVise) + '</span></span>' +
+        '<div class="puces">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) {
+          return '<button type="button" class="puce press' + (n === vise ? ' vise' : '') + '" data-action="rpe-ex" data-i="' + i + '" data-n="' + n + '" aria-pressed="' + (Number(e.rpe) === n ? 'true' : 'false') + '">' + n + '</button>';
+        }).join('') + '</div><span class="aide">1 très facile · 5 dur · 8 il en restait 2 · 10 maximal</span></div>';
+    }
     h += '<label class="sr" for="com-' + i + '">Commentaire</label><textarea class="commentaire-exo" id="com-' + i + '" rows="2" data-commentaire="' + i + '" placeholder="' + (e.fait ? 'Un commentaire ?' : 'Si l’objectif n’est pas atteint : pourquoi ?') + '">' + esc(e.commentaire) + '</textarea>';
     return h + '</article>';
   }
@@ -524,7 +558,7 @@
 
   function largeurCarte(rail) { var c = rail.querySelector('.carte'); return c ? c.getBoundingClientRect().width + 12 : rail.clientWidth; }
 
-  function texteSuivant(i, n, muscu) { return i >= n - 1 ? 'Terminer et faire mon retour' : (muscu ? 'Exercice suivant' : 'Partie suivante'); }
+  function texteSuivant(i, n, muscu) { return i >= n - 1 ? (aff('retour') ? 'Terminer et faire mon retour' : 'Terminer ma séance') : (muscu ? 'Exercice suivant' : 'Partie suivante'); }
   function nbCartes() {
     var s = trouverSeance(etat.seanceId); if (!s) { return 0; }
     return s.type === 'muscu' ? (s.exercices || []).length : document.querySelectorAll('#rail .carte').length;
@@ -563,7 +597,7 @@
     pts.forEach(function (p, k) { p.classList.toggle('actif', k === i); });
     var c = $('#rail-compteur'); if (c) { c.textContent = (muscu ? 'Exercice ' : 'Partie ') + (i + 1) + ' / ' + n; }
     var b = $('#bouton-suivant');
-    if (b) { b.textContent = i >= n - 1 ? 'Terminer et faire mon retour' : (muscu ? 'Exercice suivant' : 'Partie suivante'); }
+    if (b) { b.textContent = texteSuivant(i, n, muscu); }
   }
 
   function allerA(i) {
@@ -572,6 +606,17 @@
     var n = rail.querySelectorAll('.carte').length;
     var j = Math.max(0, Math.min(n - 1, i));
     rail.scrollTo({ left: j * largeurCarte(rail), behavior: 'smooth' });
+  }
+
+  // RPE par exercice : coche « RPE par exercice » de l'Affichage, colonne RPE dans À remplir, et « RPE visé » rempli par le coach
+  function rpeDemande(e) { return aff('rpe') && !!e.rpeOk && !!String(e.rpeVise || '').trim(); }
+  function noterRpeExercice(i, n) {
+    var s = trouverSeance(etat.seanceId); if (!s || !s.exercices) { return; }
+    var e = s.exercices[i]; if (!e) { return; }
+    e.rpe = Number(e.rpe) === n ? '' : n;
+    garderEnMemoire();
+    Api.envoyer('rpe', { seance: s.nom, ligne: e.ligne, exercice: e.exercice, rpe: e.rpe });
+    dessinerSeance();
   }
 
   function cocher(i) {
@@ -692,10 +737,11 @@
     return Object.keys(b).map(function (k) { return b[k]; }).sort(function (x, y) { return (y.gardeLe || 0) - (x.gardeLe || 0); });
   }
   function retourSaisi(r) {
-    return !!(r && (r.duree && !r.dureeAuto || r.rpe || r.sommeil || r.objectif || String(r.commentaire || '').trim() || r.distance || r.fcMoy || r.fcMax || r.allure || r.realise !== r.prevuTexte || r.douleur === 'Oui'));
+    return !!(r && (r.duree && !r.dureeAuto || r.rpe || r.sommeil || r.objectif || String(r.commentaire || '').trim() || r.distance || r.fcMoy || r.fcMax || r.allure || r.realise !== r.prevuTexte || r.douleur === 'Oui' || r.tTemps || r.tFc || r.tDist || Object.keys(r.tp || {}).some(function (k) { return r.tp[k]; })));
   }
 
   function ouvrirRetour(seance, cleBrouillon) {
+    if (!aff('retour')) { return; }   // coche « Mon retour » décochée
     var d = etat.d || {};
     var s = seance || seanceDuJour();
     var prev = (d.retour && d.retour.seancesPrevues) || [];
@@ -712,7 +758,8 @@
         realise: contenuPrevu(sp), prevuTexte: contenuPrevu(sp),
         type: sp ? typeDeSeance(sp, d) : ((d.retour && d.retour.typeParDefaut) || ''),
         duree: minutesChrono(sp) || '', dureeAuto: !!minutesChrono(sp), rpe: null, sommeil: null, douleur: 'Non', ou: '', intensite: null,
-        distance: '', denivele: '', fcMoy: '', fcMax: '', allure: '', objectif: null, commentaire: ''
+        distance: '', denivele: '', fcMoy: '', fcMax: '', allure: '', objectif: null, commentaire: '',
+        tTemps: '', tFc: '', tDist: '', tp: {}
       };
     }
     dessinerRetour();
@@ -736,6 +783,25 @@
   }
 
   function estCourse(r) { return !/muscu|renfo/i.test(r.type || ''); }
+  // Séance de test choisie dans le retour : '24' (test 2,4 km / contre-la-montre), '20' (test au seuil de 20 min) ou ''.
+  function testDe(r) {
+    var sp = seanceDeLibelle(r.prevue);
+    var n = (String(r.prevue || '') + ' ' + (sp ? sp.nom : '')).toLowerCase();
+    if (!/test/.test(n)) { return ''; }
+    if (/2[,.]?4|contre|vma|vo2|cooper/.test(n)) { return '24'; }
+    if (/seuil|20/.test(n)) { return '20'; }
+    return '';
+  }
+  // Tests physiques notés depuis n'importe quel retour (profils Course et Mixte) : ils alimentent le radar du coach.
+  var TESTS_PHY = [
+    ['sprint', 'Sprint 30 m', 'Ton meilleur temps sur 30 m (secondes)', '4,85', 'Départ arrêté, chrono déclenché au premier pas.'],
+    ['bonds', '5 bonds', 'Distance totale de tes 5 bonds (mètres)', '11,4', 'Pieds joints au départ, 5 bonds enchaînés, mesure à l’arrivée.'],
+    ['chaise', 'Chaise', 'Temps tenu contre le mur (secondes)', '95', 'Cuisses parallèles au sol, dos collé au mur, jusqu’à l’arrêt.']
+  ];
+  function testsPhyPossibles() {
+    var c = (etat.d && etat.d.client) || {};
+    return c.variante !== 'Muscu' && aff('testsPhy');   // coche « Tests physiques » de l'onglet Affichage
+  }
 
   function puces(nom, valeurs, choisie, classe) {
     return '<div class="puces ' + (classe || '') + '">' + valeurs.map(function (v) {
@@ -765,20 +831,46 @@
     // 3. Commentaire
     h += '<div class="champ"><label for="r-com">Commentaire</label><textarea id="r-com" data-champ="commentaire" placeholder="Ce que tu veux dire à ton coach">' + esc(r.commentaire) + '</textarea></div>';
     // 4. Le reste
-    h += '<div class="champ"><label for="r-duree">Durée (min)</label><input type="number" inputmode="numeric" id="r-duree" data-champ="duree" value="' + esc(r.duree) + '" placeholder="45">' +
-      '<span class="aide">En minutes arrondies, sans les secondes.' + (/muscu/i.test(r.type || '') ? '' : ' Le temps exact d\'un test se note dans Progrès, « Noter un test ».') + '</span>' + alerteDuree(r) + '</div>';
+    var tst = autre ? '' : testDe(r), tout = tst ? ' de toute la séance' : '';
+    h += '<div class="champ"><label for="r-duree">' + (tst ? 'Durée de toute la séance (min), échauffement et retour au calme compris' : 'Durée (min)') + '</label><input type="number" inputmode="numeric" id="r-duree" data-champ="duree" value="' + esc(r.duree) + '" placeholder="45">' +
+      '<span class="aide">En minutes arrondies, sans les secondes.' + (tst ? ' Ton résultat de test se note plus bas, dans « Ton résultat de test ».' : '') + '</span>' + alerteDuree(r) + '</div>';
     h += '<div class="champ"><span class="lib">Difficulté de toute la séance (1 à 10)</span>' + puces('rpe', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], r.rpe) +
       '<span class="repere">Note environ 30 minutes après. 1 très très facile · 3 modéré · 5 dur · 7 très dur · 9 presque maximal · 10 maximal. Repères : endurance fondamentale 2-3, tempo 4-5, seuil 6-8, VMA 8-9.</span></div>';
     if (estCourse(r)) {
-      h += '<div class="deux-col"><div class="champ"><label for="r-dist">Distance (km)</label><input type="text" inputmode="decimal" id="r-dist" data-champ="distance" value="' + esc(r.distance) + '" placeholder="8,5"></div>' +
+      h += '<div class="deux-col"><div class="champ"><label for="r-dist">Distance' + tout + ' (km)</label><input type="text" inputmode="decimal" id="r-dist" data-champ="distance" value="' + esc(r.distance) + '" placeholder="8,5"></div>' +
         '<div class="champ"><label for="r-dp">Dénivelé + (m)</label><input type="number" inputmode="numeric" id="r-dp" data-champ="denivele" value="' + esc(r.denivele) + '" placeholder="120"></div></div>';
       if (!autre && repereAllure(sp)) {
         var cible = ((sp.parties || []).map(function (p) { var c = zoneHaute(p.zone) ? cibleCourse(sp, p) : null; return c && c[0] === 'Allure cible' ? c[1] : ''; }).filter(function (x) { return x; })[0]) || '';
         h += '<div class="champ"><label for="r-allure">Allure tenue sur les efforts (min/km)</label><input type="text" inputmode="decimal" id="r-allure" data-champ="allure" value="' + esc(r.allure) + '" placeholder="4:35">' +
           '<span class="aide">Moyenne des fractions, sans les récupérations.' + (cible ? ' Allure cible : ' + esc(cible) + '.' : '') + '</span></div>';
       }
-      h += '<div class="deux-col"><div class="champ"><label for="r-fcm">FC moyenne</label><input type="number" inputmode="numeric" id="r-fcm" data-champ="fcMoy" value="' + esc(r.fcMoy) + '" placeholder="145"></div>' +
-        '<div class="champ"><label for="r-fcx">FC max</label><input type="number" inputmode="numeric" id="r-fcx" data-champ="fcMax" value="' + esc(r.fcMax) + '" placeholder="170"></div></div>';
+      h += '<div class="deux-col"><div class="champ"><label for="r-fcm">FC moyenne' + tout + '</label><input type="number" inputmode="numeric" id="r-fcm" data-champ="fcMoy" value="' + esc(r.fcMoy) + '" placeholder="145"></div>' +
+        '<div class="champ"><label for="r-fcx">FC max' + tout + '</label><input type="number" inputmode="numeric" id="r-fcx" data-champ="fcMax" value="' + esc(r.fcMax) + '" placeholder="170"></div></div>';
+    }
+    // Résultat du test (séance de test) : il part tout seul dans « Mes tests », rien à noter ailleurs
+    if (tst) {
+      h += '<div class="encadre-test"><span class="rubrique">Ton résultat de test</span>';
+      if (tst === '24') {
+        h += '<div class="champ"><label for="r-tt">Ton temps sur les 2,4 km (min:s)</label><input type="text" inputmode="decimal" id="r-tt" data-champ="tTemps" value="' + esc(r.tTemps || '') + '" placeholder="10:45"></div>';
+      } else {
+        h += '<div class="deux-col"><div class="champ"><label for="r-tf">Ta FC moyenne sur les 20 min (bpm)</label><input type="number" inputmode="numeric" id="r-tf" data-champ="tFc" value="' + esc(r.tFc || '') + '" placeholder="172"></div>' +
+          '<div class="champ"><label for="r-td">Ta distance sur les 20 min (km)</label><input type="text" inputmode="decimal" id="r-td" data-champ="tDist" value="' + esc(r.tDist || '') + '" placeholder="4,6"></div></div>';
+      }
+      h += '<div class="champ"><span class="aide">Seulement la partie test, sans l’échauffement ni le retour au calme.</span></div></div>';
+    }
+    // Tests physiques prévus par le coach avant une séance : coche ceux que tu as faits
+    if (testsPhyPossibles()) {
+      var tp = r.tp || {};
+      h += '<div class="champ"><span class="lib">Test physique fait pendant cette séance ?</span>' +
+        '<div class="puces d3">' + TESTS_PHY.map(function (t) {
+          return '<button type="button" class="puce press" data-action="test-phy" data-v="' + t[0] + '" aria-pressed="' + (tp[t[0]] ? 'true' : 'false') + '">' + esc(t[1]) + '</button>';
+        }).join('') + '</div><span class="aide">Seulement si ton coach en a prévu un. Sinon, ne coche rien.</span></div>';
+      TESTS_PHY.forEach(function (t) {
+        if (!tp[t[0]]) { return; }
+        h += '<div class="encadre-test"><span class="rubrique">' + esc(t[1]) + '</span><div class="champ"><label for="r-p' + t[0] + '">' + esc(t[2]) + '</label>' +
+          '<input type="text" inputmode="decimal" id="r-p' + t[0] + '" data-champ="p_' + t[0] + '" value="' + esc(r['p_' + t[0]] || '') + '" placeholder="' + t[3] + '">' +
+          '<span class="aide">' + esc(t[4]) + '</span></div></div>';
+      });
     }
     h += '<div class="champ"><span class="lib">Objectif de la séance atteint ?</span>' + puces('objectif', ['Oui', 'Non'], r.objectif, 'd2') + '</div>';
     h += '<div class="champ"><span class="lib">Qualité du sommeil la nuit dernière (1 à 10)</span>' + puces('sommeil', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], r.sommeil) + '</div>';
@@ -812,6 +904,28 @@
       allure = allureLue(r.allure);
       if (!allure) { dessinerRetour('Allure à écrire en minutes:secondes, par exemple 4:35.'); $('#panneau-corps').scrollTop = 0; return; }
     }
+    // Résultats de test : envoyés après le retour, vers « Mes tests » (même date déjà notée : pas de doublon)
+    var tests = [], tst = autre ? '' : testDe(r);
+    if (tst === '24' && String(r.tTemps || '').trim()) {
+      var tt = String(r.tTemps).trim().replace(/[.,'’ ]/, ':');
+      if (!/^\d{1,2}:\d{2}$/.test(tt)) { dessinerRetour('Temps du test à écrire comme 10:45.'); return; }
+      tests.push({ type: 'temps', temps: tt, date: r.date, commentaire: '' });
+    }
+    if (tst === '20' && (String(r.tFc || '').trim() || String(r.tDist || '').trim())) {
+      var tf = nombre(r.tFc);
+      if (!tf || tf < 100 || tf > 230) { dessinerRetour('Indique ta FC moyenne sur les 20 min (ex. 172).'); return; }
+      tests.push({ type: 'fc', fc: tf, distance: String(r.tDist || '').trim(), date: r.date });
+    }
+    if (testsPhyPossibles()) {
+      var manque = '';
+      TESTS_PHY.forEach(function (t) {
+        if (!(r.tp || {})[t[0]]) { return; }
+        var val = nombre(r['p_' + t[0]]);
+        if (!val) { manque = manque || t[1]; return; }
+        tests.push({ type: 'physique', test: t[0], valeur: val, date: r.date });
+      });
+      if (manque) { dessinerRetour('Indique ton résultat au test « ' + manque + ' », ou décoche-le.'); return; }
+    }
     var nom = autre ? 'Autre séance' : (sp ? sp.nom : r.prevue.replace(/^\d\d\/\d\d\s*–\s*/, ''));
     var envoi = {
       date: r.date, nom: nom, prevue: r.prevue, type: r.type, duree: nombre(r.duree), rpe: r.rpe,
@@ -828,6 +942,7 @@
       if (res && res.restants) { etat._attenteAnnoncee = true; dessinerAccueil(); }
       else if (!enLigne) { dessinerAccueil(); }
     });
+    tests.forEach(function (t) { Api.envoyer('test', t); });
     // Mise à jour immédiate de la semaine
     seances().forEach(function (s) { if (s.libelleListe === r.prevue) { s.statut = 'Fait'; } });
     garderEnMemoire();
@@ -898,13 +1013,23 @@
       return;
     }
     var a = b.getAttribute('data-action');
+    if (a === 'test-phy' && etat.retour) {
+      var k = b.getAttribute('data-v');
+      etat.retour.tp = etat.retour.tp || {};
+      etat.retour.tp[k] = !etat.retour.tp[k];
+      var hautT = $('#panneau-corps').scrollTop;
+      dessinerRetour();
+      $('#panneau-corps').scrollTop = hautT;
+      return;
+    }
     if (a === 'ouvrir-seance') { ouvrirSeance(b.getAttribute('data-id')); }
     else if (a === 'fermer-seance') { fermerSeance(); }
+    else if (a === 'apports') { etat.apportsOuverts = !etat.apportsOuverts; dessinerAccueil(); }
     else if (a === 'ouvrir-retour') { ouvrirRetour(null); }
     else if (a === 'precedent') { allerA(etat.ex - 1); }
     else if (a === 'suivant') {
       var n = nbCartes();
-      if (etat.ex >= n - 1) { ouvrirRetour(trouverSeance(etat.seanceId)); } else { allerA(etat.ex + 1); }
+      if (etat.ex >= n - 1) { if (aff('retour')) { ouvrirRetour(trouverSeance(etat.seanceId)); } else { fermerSeance(); } } else { allerA(etat.ex + 1); }
     }
     else if (a === 'retour-plus-tard') { fermerRetour('toujours'); }
     else if (a === 'ouvrir-brouillon') { etat.retour = null; ouvrirRetour(null, b.getAttribute('data-cle')); }
@@ -922,6 +1047,7 @@
       if (ns) { etat.seanceId = ns.id; etat.ex = 0; dessinerSeance(); $('#ecran-seance').scrollTop = 0; }
     }
     else if (a === 'cocher') { cocher(Number(b.getAttribute('data-i'))); }
+    else if (a === 'rpe-ex') { noterRpeExercice(Number(b.getAttribute('data-i')), Number(b.getAttribute('data-n'))); }
     else if (a === 'envoyer-retour') { envoyerRetour(); }
     else if (a === 'installer' && etat.installer) { etat.installer.prompt(); etat.installer = null; dessinerAccueil(); }
     else if (a === 'notifications' && window.TrempeNotif) {

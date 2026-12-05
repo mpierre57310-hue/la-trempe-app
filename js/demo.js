@@ -40,7 +40,9 @@ window.TREMPE_DEMO = function () {
       exercices: liste.map(function (e, i) {
         return {
           ligne: 120 + n * 10 + i, exercice: e[0], volume: e[1], charge: e[2], repos: e[3], consignes: e[4] || '', video: '',
-          fait: passe, commentaire: '', precResultat: e[5] || '', precCommentaire: e[6] || ''
+          fait: passe, commentaire: '', precResultat: e[5] || '', precCommentaire: e[6] || '',
+          // RPE par exercice : demandé seulement là où le coach a rempli « RPE visé » (ici le premier exercice)
+          rpeOk: true, rpe: '', rpeVise: i === 0 ? '8' : '', precRpe: i === 0 && e[5] ? '8' : ''
         };
       })
     };
@@ -153,7 +155,14 @@ window.TREMPE_DEMO = function () {
       types: p.types,
       typeParDefaut: p.typeParDefaut
     },
-    mesures: { pesee: p.pesee }
+    mesures: { pesee: p.pesee },
+    macros: { kcal: 2650, proteines: 150, lipides: 80, glucides: 330 },
+    // Coches de l'onglet Affichage : tout est coché ; ?masquer=minuteur,zones,… décoche des lignes pour essayer.
+    affichage: (function () {
+      var a = {}, m = location.search.match(/[?&]masquer=([^&]*)/);
+      if (m) { decodeURIComponent(m[1]).split(',').forEach(function (k) { if (k) { a[k.trim()] = false; } }); }
+      return a;
+    })()
   };
 };
 
@@ -204,7 +213,9 @@ window.TREMPE_DEMO_PROGRES = function () {
       { n: 1, nom: 'Récupération', fc: '< 135 bpm', allure: '' }, { n: 2, nom: 'Endurance', fc: '135-150 bpm', allure: '' },
       { n: 3, nom: 'Tempo', fc: '150-163 bpm', allure: '' }, { n: 4, nom: 'Seuil', fc: '163-175 bpm', allure: '4:50-5:05 /km' }, { n: 5, nom: 'VMA', fc: '> 175 bpm', allure: '4:02-4:20 /km' }
     ];
-    d.vma = '14,9'; d.vo2 = '52'; d.dernierTest = jj(jour(25)); d.fcSeuil = '171 bpm'; d.testTempsPossible = true; d.testFcPossible = true;
+    d.vma = '14,9'; d.vo2 = '52'; d.dernierTest = jj(jour(25)); d.fcSeuil = '171 bpm'; d.testTempsPossible = true; d.testFcPossible = true; d.testPhyPossible = true;
+    d.testsSeuil = [{ iso: '', date: jj(jour(40)), fc: '171', distance: '4,6' }];
+    d.testsPhy = [{ iso: '', date: jj(jour(12)), cle: 'sprint', test: 'Sprint 30 m (s)', resultat: '4,9' }];
   }
   return d;
 };

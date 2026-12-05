@@ -114,11 +114,14 @@
   // ---------- Calculateur de calories (indépendant des clients, rien n'est écrit dans les classeurs) ----------
   // Mêmes formules et mêmes tableaux que l'onglet Macronutriments des classeurs.
   var CLE_CALC = 'trempe_coach_calcul';
-  var NIVEAUX = [['Sédentaire', 1.2, 'Peu ou pas de sport, métier assis'], ['Légèrement actif', 1.375, '1 à 3 séances par semaine'],
-    ['Modérément actif', 1.55, '3 à 5 séances par semaine'], ['Très actif', 1.725, '6 à 7 séances par semaine'],
-    ['Extrêmement actif', 1.9, 'Sport tous les jours et métier physique, ou 2 séances par jour']];
+  var NIVEAUX = [
+    ['Sédentaire', 1.2, 'Travail de bureau, trajets en voiture, moins de 5 000 pas par jour, pas de sport.'],
+    ['Légèrement actif', 1.375, '1 à 3 séances par semaine (2 footings de 30-45 min, 2 séances de muscu, yoga, vélo tranquille), ou métier debout (vente, enseignement, coiffure), 5 000 à 7 500 pas.'],
+    ['Modérément actif', 1.55, '3 à 5 séances par semaine (course, muscu, natation, vélo, sport collectif), 7 500 à 10 000 pas.'],
+    ['Très actif', 1.725, '6 à 7 séances par semaine, ou métier physique (bâtiment, manutention, soignant) avec 3 ou 4 séances, plus de 10 000 pas.'],
+    ['Extrêmement actif', 1.9, '2 séances par jour (préparation Hyrox, triathlon ou marathon), ou métier très physique et sport tous les jours.']];
   var OBJECTIFS = [['Déficit 500 kcal', -500], ['Déficit 200 kcal', -200], ['Maintien', 0], ['Surplus 200 kcal', 200], ['Surplus 500 kcal', 500]];
-  var CALC_DEFAUT = { sexe: 'Homme', age: null, taille: null, poids: null, activite: 'Modérément actif', objectif: 'Maintien', proteines: 1.8, lipides: 1, glucides: null };
+  var CALC_DEFAUT = { sexe: 'Homme', age: null, taille: null, poids: null, mg: null, activite: 'Modérément actif', objectif: 'Maintien', proteines: 1.8, lipides: 1, glucides: null };
   var nombre = function (v) { var n = parseFloat(String(v === undefined || v === null ? '' : v).replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? null : n; };
   var fr = function (v, dec) { return v === null || v === undefined || isNaN(v) ? '–' : Number(v).toLocaleString('fr-FR', { minimumFractionDigits: dec || 0, maximumFractionDigits: dec || 0 }); };
   var arrondi = function (v, dec) { var k = Math.pow(10, dec || 0); return Math.round(v * k) / k; };
@@ -133,7 +136,12 @@
     NIVEAUX.forEach(function (x) { if (x[0] === r.activite) { coef = x[1]; } });
     OBJECTIFS.forEach(function (x) { if (x[0] === r.objectif) { ajust = x[1]; } });
     var o = { coef: coef, ajust: ajust };
-    o.basale = p !== null && t !== null && a !== null ? Math.round(10 * p + 6.25 * t - 5 * a + (r.sexe === 'Homme' ? 5 : -161)) : null;
+    o.mifflin = p !== null && t !== null && a !== null ? Math.round(10 * p + 6.25 * t - 5 * a + (r.sexe === 'Homme' ? 5 : -161)) : null;
+    // Masse grasse estimée (facultative) : Katch-McArdle sur la masse maigre ; sinon Mifflin-St Jeor.
+    var mg = r.mg !== null && r.mg !== undefined && r.mg > 0 && r.mg < 70 ? r.mg : null;
+    o.katch = p !== null && mg !== null ? Math.round(370 + 21.6 * p * (1 - mg / 100)) : null;
+    o.maigre = p !== null && mg !== null ? arrondi(p * (1 - mg / 100), 1) : null;
+    o.basale = o.katch !== null ? o.katch : o.mifflin;
     o.maintien = o.basale !== null && coef !== null ? Math.round(coef * o.basale) : null;
     o.cibles = o.maintien !== null ? o.maintien + ajust : null;
     o.scenarios = OBJECTIFS.map(function (x) { return [x[0], o.maintien !== null ? o.maintien + x[1] : null]; });
@@ -163,9 +171,9 @@
         '<label><span>Âge (ans)</span>' + saisie('age', '1', '30') + '</label>' +
         '<label><span>Taille (cm)</span>' + saisie('taille', '1', '175') + '</label>' +
         '<label><span>Poids (kg)</span>' + saisie('poids', '0.1', '70') + '</label>' +
-        '<label class="large"><span>Niveau d’activité</span>' + choix('activite', NIVEAUX) + '<small class="co-calc-repere" id="co-calc-repere"></small></label>' +
-        '<label class="large"><span>Objectif</span>' + choix('objectif', OBJECTIFS) + '</label>' +
+        '<label><span>Masse grasse (%)</span>' + saisie('mg', '1', 'facultatif') + '</label>' +
       '</div></section>' +
+      '<section class="bloc"><h2 class="rubrique">Niveau d’activité</h2><p class="doux co-note">Touche le niveau qui correspond à la personne.</p><div id="co-calc-niv"></div></section>' +
       '<section class="bloc"><h2 class="rubrique">Macros (g par kg de poids)</h2><div class="co-calc-champs trois">' +
         '<label><span>Protéines</span>' + saisie('proteines', '0.1', '1,8') + '</label>' +
         '<label><span>Lipides</span>' + saisie('lipides', '0.1', '1') + '</label>' +
@@ -173,21 +181,28 @@
       '</div><div class="co-calc-boutons"><button type="button" class="press" data-co="calc-gluc">Glucides pour coller à la cible</button>' +
         '<button type="button" class="press" data-co="calc-raz">Tout effacer</button></div></section>' +
       '<div id="co-calc-res"></div>' +
-      '<p class="doux co-pied">Calcul rapide : rien n’est écrit dans les classeurs. Dépense basale : formule de Mifflin-St Jeor, comme l’onglet Macronutriments.</p>';
+      '<p class="doux co-pied">Calcul rapide : rien n’est écrit dans les classeurs. Dépense basale : Mifflin-St Jeor (comme l’onglet Macronutriments) ; Katch-McArdle si la masse grasse estimée est saisie.</p>';
     calcResultats();
   }
 
   function calcResultats() {
     var r = calcReglages(), o = calcul(r), ec = o.ecart;
-    NIVEAUX.forEach(function (x) { if (x[0] === r.activite) { $('#co-calc-repere').textContent = x[2]; } });
+    $('#co-calc-niv').innerHTML = NIVEAUX.map(function (x) {
+      var on = x[0] === r.activite, m = o.basale !== null ? Math.round(o.basale * x[1]) : null;
+      return '<button type="button" class="co-calc-niv press' + (on ? ' actif' : '') + '" data-co="calc-niv" data-n="' + esc(x[0]) + '" aria-pressed="' + on + '">' +
+        '<span class="co-calc-niv-tete"><b>' + (on ? '● ' : '○ ') + esc(x[0]) + '</b><span>' + (m !== null ? fr(m) + ' kcal' : '× ' + String(x[1]).replace('.', ',')) + '</span></span>' +
+        '<span class="co-calc-niv-ex">' + esc(x[2]) + '</span></button>';
+    }).join('');
     var ligne = function (nom, gkg, g, k) { return '<tr><th>' + nom + '</th><td>' + fr(gkg, 1) + '</td><td>' + fr(g) + '</td><td>' + fr(k) + '</td><td>' + (o.pct(k) === null ? '–' : o.pct(k) + ' %') + '</td></tr>'; };
-    if (o.basale === null) { $('#co-calc-res').innerHTML = '<div class="vide">Renseigne l’âge, la taille et le poids.</div>'; return; }
+    if (o.basale === null) { $('#co-calc-res').innerHTML = '<div class="vide">Renseigne l’âge, la taille et le poids (ou le poids et la masse grasse).</div>'; return; }
     $('#co-calc-res').innerHTML = '<section class="bloc"><h2 class="rubrique">Calories</h2>' +
-      '<div class="co-calc-cible"><b>' + fr(o.cibles) + '</b><span>kcal / jour visées</span></div>' +
-      '<div class="co-puces">' + puce('Dépense basale', fr(o.basale) + ' kcal') + puce('Maintien', fr(o.maintien) + ' kcal') +
-        puce('Ajustement', (o.ajust > 0 ? '+' : '') + fr(o.ajust) + ' kcal') + '</div>' +
+      '<div class="co-calc-cible"><b>' + fr(o.cibles) + '</b><span>kcal / jour · ' + esc(r.objectif) + '</span></div>' +
+      '<div class="co-puces">' + puce('Dépense basale · ' + (o.katch !== null ? 'Katch-McArdle' : 'Mifflin-St Jeor'), fr(o.basale) + ' kcal') +
+        (o.katch !== null ? puce('Masse maigre', fr(o.maigre, 1) + ' kg') : '') + '</div>' +
+        (o.katch !== null && o.mifflin !== null ? '<p class="doux co-note">Sans la masse grasse (Mifflin-St Jeor) : ' + fr(o.mifflin) + ' kcal.</p>' : '') +
+        '<p class="doux co-note">Touche un objectif pour calculer les macros dessus.</p>' +
       '<table class="co-calc-tab"><tbody>' + o.scenarios.map(function (x) {
-        return '<tr' + (x[0] === r.objectif ? ' class="actif"' : '') + '><th>' + esc(x[0]) + '</th><td>' + fr(x[1]) + ' kcal</td></tr>';
+        return '<tr class="press' + (x[0] === r.objectif ? ' actif' : '') + '" data-co="calc-obj" data-o="' + esc(x[0]) + '" role="button" aria-pressed="' + (x[0] === r.objectif) + '"><th>' + (x[0] === r.objectif ? '● ' : '○ ') + esc(x[0]) + '</th><td>' + fr(x[1]) + ' kcal</td></tr>';
       }).join('') + '</tbody></table></section>' +
       '<section class="bloc"><h2 class="rubrique">Apports journaliers</h2><table class="co-calc-tab"><thead><tr><th></th><td>g/kg</td><td>g</td><td>kcal</td><td>%</td></tr></thead><tbody>' +
         ligne('Protéines', r.proteines, o.gP, o.kP) + ligne('Lipides', r.lipides, o.gL, o.kL) + ligne('Glucides', r.glucides, o.gG, o.kG) +
@@ -200,7 +215,7 @@
 
   function calcChange(e) {
     var el = e.target.closest('[data-calc]');
-    if (!el) { return; }
+    if (!el || (e.type === 'change' && el.tagName !== 'SELECT')) { return; }   // un champ déjà traité à la frappe : pas de second dessin (il volerait le clic suivant)
     var r = calcReglages(), k = el.getAttribute('data-calc');
     r[k] = el.tagName === 'SELECT' ? el.value : nombre(el.value);
     ecrire(CLE_CALC, r);
@@ -360,6 +375,8 @@
     if (a === 'fermer') { history.back(); }
     if (a === 'vue') { etat.vue = b.getAttribute('data-v'); dessinerListe(); dessinerVues(); $('#co-liste').scrollTop = 0; }
     if (a === 'calc-gluc') { var o = calcul(calcReglages()); if (o.glucCible !== null) { calc.glucides = o.glucCible; ecrire(CLE_CALC, calc); dessinerCalc(); } }
+    if (a === 'calc-niv') { calcReglages().activite = b.getAttribute('data-n'); ecrire(CLE_CALC, calc); calcResultats(); }
+    if (a === 'calc-obj') { calcReglages().objectif = b.getAttribute('data-o'); ecrire(CLE_CALC, calc); calcResultats(); }
     if (a === 'calc-raz') { calc = Object.assign({}, CALC_DEFAUT); ecrire(CLE_CALC, calc); dessinerCalc(); }
     if (a === 'onglet') { etat.onglet = b.getAttribute('data-o'); dessinerFiche(); $('#co-fiche').scrollTop = 0; }
   }

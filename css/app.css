@@ -386,4 +386,22 @@ h1, h2, h3 { margin: 0; }
 .co-calc-tab tr.total { border-top: 2px solid var(--marine); font-weight: 800; }
 #co-liste > .co-onglets { top: 0; }
 .co-masque { display: none; }
-.co-calc-champs .co-calc-repere { font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--taupe); }
+.co-calc-tab tr[data-co="calc-obj"] { cursor: pointer; }
+.co-calc-tab tr[data-co="calc-obj"] th, .co-calc-tab tr[data-co="calc-obj"] td { padding: 11px 0; }
+.co-calc-niv { display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--trait-clair); padding: 10px 0; color: var(--texte); }
+.co-calc-niv-tete { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; }
+.co-calc-niv-tete span { font-weight: 700; font-variant-numeric: tabular-nums; }
+.co-calc-niv-ex { font-size: 13px; color: var(--taupe); }
+.co-calc-niv.actif .co-calc-niv-tete { color: var(--or-texte); }
+
+/* Retour de séance : résultat de test et tests physiques (1.2.6) */
+.encadre-test { border: 2px solid var(--or); border-radius: 4px; padding: 12px 14px 4px; margin: 4px 0 16px; background: var(--sable); }
+.encadre-test .rubrique { display: block; margin-bottom: 8px; }
+
+/* « Mes apports du jour » repliés en bas de l'accueil (1.2.7) */
+.apports-fleche { display: flex; transition: transform .2s var(--ease); }
+.apports-fleche.ouverte { transform: rotate(90deg); }
+.apports-detail { padding: 4px 0 18px; border-bottom: 1px solid var(--trait); display: flex; flex-direction: column; gap: 8px; }
+.rpe-ex { display: flex; flex-direction: column; gap: 8px; }
+.rpe-ex .lib { font-weight: 700; color: var(--marine); }
+.rpe-ex .puce.vise { border-color: var(--or); }
