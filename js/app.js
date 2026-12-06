@@ -847,10 +847,10 @@
   // Séance de test choisie dans le retour : '24' (test 2,4 km / contre-la-montre), '20' (test au seuil de 20 min) ou ''.
   function testDe(r) {
     var sp = seanceDeLibelle(r.prevue);
-    var n = (String(r.prevue || '') + ' ' + (sp ? sp.nom : '')).toLowerCase();
+    var n = (String(r.prevue || '').replace(/^\s*\d{1,2}\/\d{1,2}\s*[–-]\s*/, '') + ' ' + (sp ? sp.nom : '')).toLowerCase();
     if (!/test/.test(n)) { return ''; }
     if (/2[,.]?4|contre|vma|vo2|cooper/.test(n)) { return '24'; }
-    if (/seuil|20/.test(n)) { return '20'; }
+    if (/seuil|20 ?min|20'/.test(n)) { return '20'; }
     return '';
   }
   // Tests physiques notés depuis n'importe quel retour (profils Course et Mixte) : ils alimentent le radar du coach.
