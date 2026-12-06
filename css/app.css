@@ -283,6 +283,9 @@ h1, h2, h3 { margin: 0; }
 .zv small { font-weight: 400; color: var(--taupe); font-size: 13px; }
 .ligne-pg { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: baseline; padding: 6px 0; }
 .ligne-pg.h { grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; }
+/* 06/12 : historique muscu, volume et charges sous le nom de l'exercice, une série par ligne (écrasés sur téléphone) */
+.ligne-pg.hm { grid-template-columns: 10px minmax(0, 1fr); row-gap: 2px; }
+.ligne-pg.hm .doux { grid-column: 2; text-align: left; font-size: 14px; line-height: 1.4; }
 .pt { width: 10px; height: 10px; border-radius: 50%; background: var(--trait); }
 .pt.ok { background: var(--muscu); }
 .pt.ko { background: var(--rouge); }

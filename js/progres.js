@@ -269,8 +269,11 @@
           h += '<div class="h-seance">' + esc(s) + '</div>';
           seances[s].forEach(function (x) {
             var ok = /^atteint/i.test(x.atteint);
-            h += '<div class="ligne-pg h"><span class="pt ' + (ok ? 'ok' : (/non atteint/i.test(x.atteint) ? 'ko' : '')) + '"></span><b>' + esc(x.exercice) + '</b><span class="doux">' +
-              esc([x.volume, x.charge].filter(Boolean).join(' · ')) + '</span></div>' +
+            // 06/12 : charge seule en nombre -> « kg » ajouté ; séries détaillées (« 4 séries : 1 × 6 à 36 kg / … ») une par ligne
+            var ch = /^\d+(?:[.,]\d+)?$/.test(String(x.charge || '').trim()) ? String(x.charge).trim() + ' kg' : x.charge;
+            var det = [x.volume, ch].filter(Boolean).join(' · ').split(/\s+\/\s+/).map(esc).join('<br>');
+            h += '<div class="ligne-pg h hm"><span class="pt ' + (ok ? 'ok' : (/non atteint/i.test(x.atteint) ? 'ko' : '')) + '"></span><b>' + esc(x.exercice) + '</b><span class="doux">' +
+              det + '</span></div>' +
               (x.commentaire ? '<div class="h-com">' + esc(x.commentaire) + '</div>' : '');
           });
         });

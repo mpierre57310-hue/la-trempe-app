@@ -67,7 +67,8 @@
 
   // ---------- Liste des clients ----------
   function resume(c) {
-    var s = c.seances || [], faites = s.filter(function (x) { return x.statut === 'Fait'; }).length;
+    // 06/12 : seules les séances datées comptent (un programme muscu non planifié dans la semaine n'est pas une séance prévue)
+    var s = (c.seances || []).filter(function (x) { return !!x.date; }), faites = s.filter(function (x) { return x.statut === 'Fait'; }).length;
     var manquees = s.filter(function (x) { return x.statut === 'Manquée'; }).length;
     var r = c.retours || [];
     var douleurs = r.filter(function (x) { return x.douleur; }).length;
