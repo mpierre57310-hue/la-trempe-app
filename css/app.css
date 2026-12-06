@@ -421,3 +421,14 @@ h1, h2, h3 { margin: 0; }
 .carte-cycle { border-left: 4px solid #EDE3EA; padding-left: 14px; }
 .cycle-phase { font-weight: 700; color: var(--marine); margin-top: 6px; }
 .cycle-conseil { margin: 6px 0; font-size: 16px; line-height: 1.5; }
+
+/* Mode coach : bouton « Voir son appli » sur la fiche d'un client */
+.co-fiche-tete > div { flex: 1; min-width: 0; }
+.co-apercu { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 2px solid var(--marine); border-radius: 4px; background: #fff; color: var(--marine); font-weight: 700; font-size: 14px; }
+
+/* Aperçu de l'appli d'un client par le coach : bandeau fixe en haut, le reste de l'appli descend d'autant */
+body.mode-apercu { --haut: calc(env(safe-area-inset-top, 0px) + 48px); }
+.apercu-bandeau { position: fixed; left: 0; right: 0; top: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: env(safe-area-inset-top, 0px) 12px 0 16px; height: calc(env(safe-area-inset-top, 0px) + 48px); background: var(--or); color: var(--noir); font-size: 14px; }
+.apercu-bandeau span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.apercu-bandeau b { font-family: 'Montserrat', sans-serif; font-weight: 800; }
+.apercu-bandeau button { flex: none; min-height: 36px; padding: 0 12px; border: 2px solid var(--noir); border-radius: 4px; background: var(--noir); color: #fff; font-weight: 700; font-size: 13px; }

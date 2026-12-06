@@ -17,6 +17,7 @@
   var jour = function (iso) { var d = dateIso(iso); return d ? JOURS[d.getDay()] + ' ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') : ''; };
   var GAUCHE = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
   var DROITE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>';
+  var OEIL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   var ACTU = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>';
 
   function demo() { return /[?&]demo=1/.test(location.search) && /[?&]coach=1/.test(location.search); }
@@ -228,7 +229,7 @@
     if (!c) { return; }
     var o = etat.onglet;
     var h = '<header class="co-fiche-tete"><button type="button" class="co-retour press" data-co="fermer" aria-label="Retour">' + GAUCHE + '</button>' +
-      '<div><div class="co-nom">' + esc(c.prenom || c.nom) + '</div><div class="doux">' + esc(c.variante) + (c.semaine ? ' · ' + esc(c.semaine) : '') + (c.femme && c.phase ? ' · ' + esc(c.phase) : '') + '</div></div></header>' +
+      '<div><div class="co-nom">' + esc(c.prenom || c.nom) + '</div><div class="doux">' + esc(c.variante) + (c.semaine ? ' · ' + esc(c.semaine) : '') + (c.femme && c.phase ? ' · ' + esc(c.phase) : '') + '</div></div>' + boutonApercu(c) + '</header>' +
       '<div class="co-onglets" role="tablist">' +
       [['retours', 'Retours 7 j'], ['semaine', 'Semaine'], ['graphiques', 'Graphiques']].map(function (x) {
         return '<button type="button" role="tab" class="press' + (o === x[0] ? ' actif' : '') + '" aria-selected="' + (o === x[0]) + '" data-co="onglet" data-o="' + x[0] + '">' + x[1] + '</button>';
@@ -237,6 +238,23 @@
     if (o === 'semaine') { h += vueSemaine(c); }
     if (o === 'graphiques') { h += vueGraphiques(c); }
     $('#co-fiche').innerHTML = h + '</div>';
+  }
+
+  // Bouton « Voir son appli » : ouvre l'appli du client en aperçu (consultation seulement, voir apercu.js).
+  function boutonApercu(c) {
+    if (!c.code && !demo()) { return ''; }
+    return '<button type="button" class="co-apercu press" data-co="apercu" aria-label="Voir l’appli de ' + esc(c.prenom || c.nom) + '">' + OEIL + '<span>Voir son appli</span></button>';
+  }
+  function ouvrirApercu(c) {
+    if (!c) { return; }
+    var p = { code: c.code || 'demo', prenom: c.prenom || c.nom || '' };
+    if (demo()) { p.demo = true; }
+    try {
+      for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (k && k.indexOf('apercu_') === 0) { localStorage.removeItem(k); } }
+      sessionStorage.setItem('trempe_apercu', JSON.stringify(p));
+    } catch (e) { return; }
+    var profil = /muscu/i.test(c.variante) ? 'muscu' : (/course/i.test(c.variante) ? 'course' : 'mixte');
+    location.replace(location.pathname + (demo() ? '?demo=1&profil=' + profil : ''));
   }
 
   function puce(lib, val) { return val === '' || val === null || val === undefined ? '' : '<span class="co-puce"><small>' + lib + '</small>' + esc(val) + '</span>'; }
@@ -373,6 +391,7 @@
       history.pushState({ coFiche: 1 }, '');
     }
     if (a === 'fermer') { history.back(); }
+    if (a === 'apercu') { ouvrirApercu(etat.d && etat.d.clients[etat.client]); }
     if (a === 'vue') { etat.vue = b.getAttribute('data-v'); dessinerListe(); dessinerVues(); $('#co-liste').scrollTop = 0; }
     if (a === 'calc-gluc') { var o = calcul(calcReglages()); if (o.glucCible !== null) { calc.glucides = o.glucCible; ecrire(CLE_CALC, calc); dessinerCalc(); } }
     if (a === 'calc-niv') { calcReglages().activite = b.getAttribute('data-n'); ecrire(CLE_CALC, calc); calcResultats(); }
@@ -424,6 +443,7 @@
 
   window.TrempeCoach = {
     actif: function () {
+      if (window.TrempeApercu) { return false; }   // aperçu de l'appli d'un client
       if (demo() || /[?&]coach=[A-Za-z0-9_-]{20,}/.test(location.search)) { return true; }
       if (/[?&](code|demo)=/.test(location.search)) { return false; }   // lien d'un client ou démo client : mode client
       return !!lire(CLE_CODE, '');

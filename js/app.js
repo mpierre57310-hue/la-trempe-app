@@ -1207,6 +1207,7 @@
   var minuteurToast;
   function toast(txt) {
     var t = $('#toast'); if (!t) { return; }
+    if (window.TrempeApercu && window.TrempeApercu.bloque) { txt = window.TrempeApercu.bloque; window.TrempeApercu.bloque = ''; }   // aperçu du coach : rien n'est envoyé
     t.textContent = txt;
     t.classList.add('visible');
     clearTimeout(minuteurToast);
