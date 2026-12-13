@@ -164,7 +164,6 @@
       });
       h += '</section>';
     }
-    (aff('alertes') ? d.alertes || [] : []).forEach(function (a) { h += '<div class="bloc"><div class="alerte">' + esc(a) + '</div></div>'; });
 
     var s = seanceDuJour();
     if (aff('prochaine') || aff('retour')) { h += '<section class="bloc fort">'; }
@@ -192,9 +191,6 @@
       h += '<section class="bloc"><h2 class="rubrique">Le mot du coach</h2><p class="citation">« ' + esc(d.message) + ' »</p></section>';
     }
     if (aff('cycle') && d.monCycle) { h += blocMonCycle(d.monCycle); }
-    if (aff('cycle') && aff('conseil') && d.cycle && d.cycle.conseil && !d.monCycle) {
-      h += '<section class="bloc"><h2 class="rubrique">Repère du cycle</h2><p style="margin:0;font-size:16px;line-height:1.5">' + esc(d.cycle.conseil) + '</p></section>';
-    }
 
     var l = seances();
     if (l.length && aff('semaine')) {
@@ -258,7 +254,7 @@
     var min = new Date(); min.setHours(12, 0, 0, 0); min.setDate(min.getDate() - 60);
     var h = '<section class="bloc carte-cycle" aria-label="Mon cycle"><h2 class="rubrique">Mon cycle</h2>';
     if (c.phase) { h += '<div class="cycle-phase">Phase : ' + esc(c.phase) + (c.jour ? ' (jour ' + esc(c.jour) + ')' : '') + '</div>'; }
-    if (aff('conseil') && d.cycle && d.cycle.conseil) { h += '<p class="cycle-conseil">' + esc(d.cycle.conseil) + '</p>'; }
+    if (d.cycle && d.cycle.conseil) { h += '<p class="cycle-conseil">' + esc(d.cycle.conseil) + '</p>'; }
     var dates = [c.dernieres ? 'Dernières règles notées : ' + c.dernieres : '', c.prochaines ? 'Prochaines règles estimées : ' + c.prochaines : ''].filter(function (x) { return x; });
     if (dates.length) { h += '<div class="doux">' + dates.map(esc).join('<br>') + '</div>'; }
     h += '<div class="champ" style="margin-top:12px"><label for="regles-date">Mes règles ont commencé le</label>' +
