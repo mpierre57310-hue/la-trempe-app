@@ -981,6 +981,7 @@
     if (!r.date) { dessinerRetour('Indique la date de la séance.'); return; }
     if (!nombre(r.duree)) { dessinerRetour('Indique la durée de la séance.'); $('#panneau-corps').scrollTop = 0; return; }
     if (!r.rpe) { dessinerRetour('Indique la difficulté de la séance (1 à 10).'); $('#panneau-corps').scrollTop = 0; return; }
+    if (!r.sommeil) { dessinerRetour('Indique la qualité de ton sommeil la nuit dernière (1 à 10).'); return; }
     var autre = r.prevue === 'Autre séance (non prévue)';
     if (autre && !String(r.realise || '').trim()) { dessinerRetour('Décris la séance que tu as faite.'); $('#panneau-corps').scrollTop = 0; return; }
     var course = estCourse(r);
