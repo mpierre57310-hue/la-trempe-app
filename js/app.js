@@ -811,7 +811,7 @@
   function preremplir(r, sp) {
     if (!r.duree || r.preDuree) {   // une durée tapée par le client n'est jamais écrasée
       var c = minutesChrono(sp);
-      r.duree = c || (sp && nombre(sp.duree)) || ''; r.dureeAuto = !!c; r.preDuree = !!r.duree;
+      r.duree = c || (sp && nombre(sp.dureePrevue || sp.duree)) || ''; r.dureeAuto = !!c; r.preDuree = !!r.duree;   // dureePrevue : envoyée par le script (20/12), jamais montrée sur les cartes
     }
     r.allure = repereAllure(sp) ? allureProposee(sp) : ''; r.preAllure = !!r.allure;
   }
