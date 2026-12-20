@@ -143,6 +143,8 @@ h1, h2, h3 { margin: 0; }
 /* Formulaire */
 .champ { display: flex; flex-direction: column; gap: 6px; }
 .champ > label, .champ > .lib { font-size: 13px; font-weight: 700; color: var(--taupe); text-transform: uppercase; letter-spacing: .08em; }
+/* Texte proposé d'après la séance prévue : le client écrit par-dessus (1.2.14) */
+.pre-rempli { font-style: italic; color: #7A869E; }
 .champ .aide { font-size: 13px; color: var(--taupe); line-height: 1.4; text-transform: none; letter-spacing: 0; font-weight: 400; }
 .champ input, .champ select, .champ textarea { min-height: 48px; border: 2px solid var(--marine); border-radius: 4px; padding: 0 14px; font-size: 17px; background: #fff; color: var(--marine); width: 100%; }
 .champ textarea { padding: 12px 14px; min-height: 96px; resize: none; color: var(--texte); }

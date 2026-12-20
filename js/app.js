@@ -794,7 +794,26 @@
     return Object.keys(b).map(function (k) { return b[k]; }).sort(function (x, y) { return (y.gardeLe || 0) - (x.gardeLe || 0); });
   }
   function retourSaisi(r) {
-    return !!(r && (r.duree && !r.dureeAuto || r.rpe || r.sommeil || r.objectif || String(r.commentaire || '').trim() || r.distance || r.fcMoy || r.fcMax || r.allure || r.realise !== r.prevuTexte || r.douleur === 'Oui' || r.tTemps || r.tFc || r.tDist || Object.keys(r.tp || {}).some(function (k) { return r.tp[k]; }) || Object.keys(r.supp || {}).some(function (k) { var v = r.supp[k]; return Array.isArray(v) ? v.length : v; })));
+    return !!(r && (r.duree && !r.dureeAuto && !r.preDuree || r.rpe || r.sommeil || r.objectif || String(r.commentaire || '').trim() || r.distance || r.fcMoy || r.fcMax || r.allure && !r.preAllure || r.realise !== r.prevuTexte || r.douleur === 'Oui' || r.tTemps || r.tFc || r.tDist || Object.keys(r.tp || {}).some(function (k) { return r.tp[k]; }) || Object.keys(r.supp || {}).some(function (k) { var v = r.supp[k]; return Array.isArray(v) ? v.length : v; })));
+  }
+
+  // Valeurs proposées d'après la séance prévue : en italique tant que le client n'y a pas touché (r.preDuree, r.preAllure).
+  function cibleAllure(sp) {
+    return ((sp && sp.parties || []).map(function (p) { var c = zoneHaute(p.zone) ? cibleCourse(sp, p) : null; return c && c[0] === 'Allure cible' ? c[1] : ''; }).filter(function (x) { return x; })[0]) || '';
+  }
+  // « 4:50 à 5:00 /km » -> 4:55 (milieu de la fourchette), pour qu'elle passe le contrôle de l'allure à l'envoi
+  function allureProposee(sp) {
+    var t = (cibleAllure(sp).match(/\d{1,2}[:']\d{2}/g) || []).map(function (x) { var m = x.split(/[:']/); return +m[0] * 60 + +m[1]; });
+    if (!t.length) { return ''; }
+    var sec = Math.round(t.reduce(function (a, b) { return a + b; }, 0) / t.length);
+    return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+  }
+  function preremplir(r, sp) {
+    if (!r.duree || r.preDuree) {   // une durée tapée par le client n'est jamais écrasée
+      var c = minutesChrono(sp);
+      r.duree = c || (sp && nombre(sp.duree)) || ''; r.dureeAuto = !!c; r.preDuree = !!r.duree;
+    }
+    r.allure = repereAllure(sp) ? allureProposee(sp) : ''; r.preAllure = !!r.allure;
   }
 
   function ouvrirRetour(seance, cleBrouillon) {
@@ -814,11 +833,13 @@
         prevue: lib,
         realise: contenuPrevu(sp), prevuTexte: contenuPrevu(sp),
         type: sp ? typeDeSeance(sp, d) : ((d.retour && d.retour.typeParDefaut) || ''),
-        duree: minutesChrono(sp) || '', dureeAuto: !!minutesChrono(sp), rpe: null, sommeil: null, douleur: 'Non', ou: '', intensite: null,
+        duree: '', rpe: null, sommeil: null, douleur: 'Non', ou: '', intensite: null,
         distance: '', denivele: '', fcMoy: '', fcMax: '', allure: '', objectif: null, commentaire: '',
         tTemps: '', tFc: '', tDist: '', tp: {}, supp: {}
       };
+      preremplir(etat.retour, sp);
     }
+    etat.retour.aConfirmer = null;
     dessinerRetour();
     $('#panneau').classList.add('ouvert');
     $('#voile').classList.add('ouvert');
@@ -882,36 +903,35 @@
       prev.map(function (p) { return '<option' + (p === r.prevue ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') +
       '<option' + (autre ? ' selected' : '') + '>Autre séance (non prévue)</option></select>' +
       '<label class="sr" for="r-realise">Ce que tu as fait</label>' +
-      '<textarea id="r-realise" class="realise" data-champ="realise" rows="3" placeholder="' + (autre ? 'Décris la séance que tu as faite' : 'Ce que tu as fait') + '">' + esc(r.realise) + '</textarea>' +
+      '<textarea id="r-realise" class="realise' + (!autre && r.realise && r.realise === r.prevuTexte ? ' pre-rempli' : '') + '" data-champ="realise" rows="3" placeholder="' + (autre ? 'Décris la séance que tu as faite' : 'Ce que tu as fait') + '">' + esc(r.realise) + '</textarea>' +
       '<span class="aide">' + (autre ? 'Décris la séance que tu as faite.' : (r.realise !== r.prevuTexte ? 'Séance modifiée : ton coach verra ce que tu as changé.' : 'Tu as fait autrement ? Corrige le texte.')) + '</span></div>';
     if (autre) { h += '<div class="champ"><span class="lib">Type de séance</span>' + puces('type', types, r.type, types.length === 2 ? 'd2' : 'd3') + '</div>'; }
     // 3. Commentaire
     h += '<div class="champ"><label for="r-com">Commentaire</label><textarea id="r-com" data-champ="commentaire" placeholder="Ce que tu veux dire à ton coach">' + esc(r.commentaire) + '</textarea></div>';
     // 4. Le reste
     var tst = autre ? '' : testDe(r), tout = tst ? ' de toute la séance' : '';
-    h += '<div class="champ"><label for="r-duree">' + (tst ? 'Durée de toute la séance (min), échauffement et retour au calme compris' : 'Durée (min)') + '</label><input type="number" inputmode="numeric" id="r-duree" data-champ="duree" value="' + esc(r.duree) + '" placeholder="45">' +
+    h += '<div class="champ"><label for="r-duree">' + (tst ? 'Durée de toute la séance (min), échauffement et retour au calme compris' : 'Durée (min)') + '</label><input type="number" inputmode="numeric" id="r-duree"' + (r.preDuree ? ' class="pre-rempli"' : '') + ' data-champ="duree" value="' + esc(r.duree) + '" placeholder="ex. 45">' +
       '<span class="aide">En minutes arrondies, sans les secondes.' + (tst ? ' Ton résultat de test se note plus bas, dans « Ton résultat de test ».' : '') + '</span>' + alerteDuree(r) + '</div>';
     h += '<div class="champ"><span class="lib">Difficulté de toute la séance (1 à 10)</span>' + puces('rpe', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], r.rpe) +
       '<span class="repere">Note environ 30 minutes après. 1 très très facile · 3 modéré · 5 dur · 7 très dur · 9 presque maximal · 10 maximal. Repères : endurance fondamentale 2-3, tempo 4-5, seuil 6-8, VMA 8-9.</span></div>';
     if (estCourse(r)) {
-      h += '<div class="deux-col"><div class="champ"><label for="r-dist">Distance' + tout + ' (km)</label><input type="text" inputmode="decimal" id="r-dist" data-champ="distance" value="' + esc(r.distance) + '" placeholder="8,5"></div>' +
-        '<div class="champ"><label for="r-dp">Dénivelé + (m)</label><input type="number" inputmode="numeric" id="r-dp" data-champ="denivele" value="' + esc(r.denivele) + '" placeholder="120"></div></div>';
+      h += '<div class="deux-col"><div class="champ"><label for="r-dist">Distance' + tout + ' (km)</label><input type="text" inputmode="decimal" id="r-dist" data-champ="distance" value="' + esc(r.distance) + '" placeholder="ex. 8,5"></div>' +
+        '<div class="champ"><label for="r-dp">Dénivelé + (m)</label><input type="number" inputmode="numeric" id="r-dp" data-champ="denivele" value="' + esc(r.denivele) + '" placeholder="ex. 120"></div></div>';
       if (!autre && repereAllure(sp)) {
-        var cible = ((sp.parties || []).map(function (p) { var c = zoneHaute(p.zone) ? cibleCourse(sp, p) : null; return c && c[0] === 'Allure cible' ? c[1] : ''; }).filter(function (x) { return x; })[0]) || '';
-        h += '<div class="champ"><label for="r-allure">Allure tenue sur les efforts (min/km)</label><input type="text" inputmode="decimal" id="r-allure" data-champ="allure" value="' + esc(r.allure) + '" placeholder="4:35">' +
-          '<span class="aide">Moyenne des fractions, sans les récupérations.' + (cible ? ' Allure cible : ' + esc(cible) + '.' : '') + '</span></div>';
+        h += '<div class="champ"><label for="r-allure">Allure tenue sur les efforts (min/km)</label><input type="text" inputmode="decimal" id="r-allure"' + (r.preAllure ? ' class="pre-rempli"' : '') + ' data-champ="allure" value="' + esc(r.allure) + '" placeholder="ex. 4:35">' +
+          '<span class="aide">Moyenne des fractions, sans les récupérations.</span></div>';
       }
-      h += '<div class="deux-col"><div class="champ"><label for="r-fcm">FC moyenne' + tout + '</label><input type="number" inputmode="numeric" id="r-fcm" data-champ="fcMoy" value="' + esc(r.fcMoy) + '" placeholder="145"></div>' +
-        '<div class="champ"><label for="r-fcx">FC max' + tout + '</label><input type="number" inputmode="numeric" id="r-fcx" data-champ="fcMax" value="' + esc(r.fcMax) + '" placeholder="170"></div></div>';
+      h += '<div class="deux-col"><div class="champ"><label for="r-fcm">FC moyenne' + tout + '</label><input type="number" inputmode="numeric" id="r-fcm" data-champ="fcMoy" value="' + esc(r.fcMoy) + '" placeholder="ex. 145"></div>' +
+        '<div class="champ"><label for="r-fcx">FC max' + tout + '</label><input type="number" inputmode="numeric" id="r-fcx" data-champ="fcMax" value="' + esc(r.fcMax) + '" placeholder="ex. 170"></div></div>';
     }
     // Résultat du test (séance de test) : il part tout seul dans « Mes tests », rien à noter ailleurs
     if (tst) {
       h += '<div class="encadre-test"><span class="rubrique">Ton résultat de test</span>';
       if (tst === '24') {
-        h += '<div class="champ"><label for="r-tt">Ton temps sur les 2,4 km (min:s)</label><input type="text" inputmode="decimal" id="r-tt" data-champ="tTemps" value="' + esc(r.tTemps || '') + '" placeholder="10:45"></div>';
+        h += '<div class="champ"><label for="r-tt">Ton temps sur les 2,4 km (min:s)</label><input type="text" inputmode="decimal" id="r-tt" data-champ="tTemps" value="' + esc(r.tTemps || '') + '" placeholder="ex. 10:45"></div>';
       } else {
-        h += '<div class="deux-col"><div class="champ"><label for="r-tf">Ta FC moyenne sur les 20 min (bpm)</label><input type="number" inputmode="numeric" id="r-tf" data-champ="tFc" value="' + esc(r.tFc || '') + '" placeholder="172"></div>' +
-          '<div class="champ"><label for="r-td">Ta distance sur les 20 min (km)</label><input type="text" inputmode="decimal" id="r-td" data-champ="tDist" value="' + esc(r.tDist || '') + '" placeholder="4,6"></div></div>';
+        h += '<div class="deux-col"><div class="champ"><label for="r-tf">Ta FC moyenne sur les 20 min (bpm)</label><input type="number" inputmode="numeric" id="r-tf" data-champ="tFc" value="' + esc(r.tFc || '') + '" placeholder="ex. 172"></div>' +
+          '<div class="champ"><label for="r-td">Ta distance sur les 20 min (km)</label><input type="text" inputmode="decimal" id="r-td" data-champ="tDist" value="' + esc(r.tDist || '') + '" placeholder="ex. 4,6"></div></div>';
       }
       h += '<div class="champ"><span class="aide">Seulement la partie test, sans l’échauffement ni le retour au calme.</span></div></div>';
     }
@@ -925,7 +945,7 @@
       TESTS_PHY.forEach(function (t) {
         if (!tp[t[0]]) { return; }
         h += '<div class="encadre-test"><span class="rubrique">' + esc(t[1]) + '</span><div class="champ"><label for="r-p' + t[0] + '">' + esc(t[2]) + '</label>' +
-          '<input type="text" inputmode="decimal" id="r-p' + t[0] + '" data-champ="p_' + t[0] + '" value="' + esc(r['p_' + t[0]] || '') + '" placeholder="' + t[3] + '">' +
+          '<input type="text" inputmode="decimal" id="r-p' + t[0] + '" data-champ="p_' + t[0] + '" value="' + esc(r['p_' + t[0]] || '') + '" placeholder="ex. ' + t[3] + '">' +
           '<span class="aide">' + esc(t[4]) + '</span></div></div>';
       });
     }
@@ -933,7 +953,7 @@
     h += '<div class="champ"><span class="lib">Qualité du sommeil la nuit dernière (1 à 10)</span>' + puces('sommeil', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], r.sommeil) + '</div>';
     h += '<div class="champ"><span class="lib">As-tu ressenti une douleur ?</span>' + puces('douleur', ['Non', 'Oui'], r.douleur, 'd2') + '</div>';
     if (r.douleur === 'Oui') {
-      h += '<div class="champ"><label for="r-ou">Où ?</label><input id="r-ou" data-champ="ou" value="' + esc(r.ou) + '" placeholder="Genou gauche"></div>';
+      h += '<div class="champ"><label for="r-ou">Où ?</label><input id="r-ou" data-champ="ou" value="' + esc(r.ou) + '" placeholder="ex. Genou gauche"></div>';
       h += '<div class="champ"><span class="lib">Intensité de la douleur (1 à 10)</span>' + puces('intensite', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], r.intensite) + '</div>';
     }
     // Questions du formulaire que l'écran ne pose pas (05/12) : questions ajoutées par le coach, puis « Mon cycle »
@@ -945,7 +965,12 @@
         qCycle.map(function (q) { return questionSupp(q, r); }).join('') + '</div>';
     }
     // Type : automatique d'après la séance choisie ; demandé seulement pour une séance non prévue
-    h += '<button type="button" class="btn centre press" data-action="envoyer-retour">Envoyer mon retour</button>';
+    if (r.aConfirmer) {
+      var quoi = r.aConfirmer.join(' et ');
+      h += '<div class="encadre-test" role="alert"><span class="rubrique">' + esc(quoi.charAt(0).toUpperCase() + quoi.slice(1)) + ' : tu as fait comme prévu ?</span>' +
+        '<button type="button" class="btn centre press" data-action="confirmer-prevu">Oui, comme prévu</button>' +
+        '<button type="button" class="btn clair centre press" data-action="corriger-prevu">Je corrige</button></div>';
+    } else { h += '<button type="button" class="btn centre press" data-action="envoyer-retour">Envoyer mon retour</button>'; }
     h += '<button type="button" class="btn clair centre press" data-action="retour-plus-tard">Faire mon retour plus tard</button>';
     $('#panneau-corps').innerHTML = h;
     ajusterHauteur($('#r-realise'));
@@ -1019,6 +1044,14 @@
       return q.requis && !q.cycle && (v === undefined || v === '' || (Array.isArray(v) && !v.length));
     });
     if (qsReq.length) { dessinerRetour('Réponds à la question « ' + qsReq[0].titre + ' ».'); return; }
+    // Durée ou allure proposées et jamais touchées : le client confirme qu'il a fait comme prévu
+    var aConfirmer = [r.preDuree ? 'durée' : '', avecAllure && r.preAllure ? 'allure' : ''].filter(function (x) { return x; });
+    if (aConfirmer.length) {
+      r.aConfirmer = aConfirmer;
+      dessinerRetour();
+      var pc = $('#panneau-corps'); pc.scrollTop = pc.scrollHeight;
+      return;
+    }
     var nom = autre ? 'Autre séance' : (sp ? sp.nom : r.prevue.replace(/^\d\d\/\d\d\s*–\s*/, ''));
     var envoi = {
       date: r.date, nom: nom, prevue: r.prevue, type: r.type, duree: nombre(r.duree), rpe: r.rpe,
@@ -1157,6 +1190,13 @@
     else if (a === 'cocher') { cocher(Number(b.getAttribute('data-i'))); }
     else if (a === 'rpe-ex') { noterRpeExercice(Number(b.getAttribute('data-i')), Number(b.getAttribute('data-n'))); }
     else if (a === 'envoyer-retour') { envoyerRetour(); }
+    else if (a === 'confirmer-prevu' && etat.retour) { etat.retour.preDuree = etat.retour.preAllure = false; etat.retour.aConfirmer = null; envoyerRetour(); }
+    else if (a === 'corriger-prevu' && etat.retour) {
+      var champC = etat.retour.aConfirmer && etat.retour.aConfirmer[0] === 'allure' ? '#r-allure' : '#r-duree';
+      etat.retour.aConfirmer = null;
+      dessinerRetour();
+      var el = $(champC); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); }
+    }
     else if (a === 'installer' && etat.installer) { etat.installer.prompt(); etat.installer = null; dessinerAccueil(); }
     else if (a === 'notifications' && window.TrempeNotif) {
       window.TrempeNotif.activer().then(function (ok) {
@@ -1180,16 +1220,18 @@
     var champ = t.getAttribute('data-champ');
     if (champ && etat.retour) {
       etat.retour[champ] = t.value;
-      if (champ === 'duree') { etat.retour.dureeAuto = false; }
+      if (champ === 'duree') { etat.retour.dureeAuto = false; etat.retour.preDuree = false; t.classList.remove('pre-rempli'); }
+      if (champ === 'allure') { etat.retour.preAllure = false; t.classList.remove('pre-rempli'); }
       if (champ === 'prevue') {
         var s = seanceDeLibelle(t.value);
         etat.retour.prevuTexte = contenuPrevu(s);
         etat.retour.realise = etat.retour.prevuTexte;
-        etat.retour.allure = '';
+        preremplir(etat.retour, s);
         if (s) { etat.retour.type = typeDeSeance(s, etat.d); }
         dessinerRetour();
       } else if (champ === 'realise') {
         ajusterHauteur(t);
+        t.classList.toggle('pre-rempli', etat.retour.prevue !== 'Autre séance (non prévue)' && !!t.value && t.value === etat.retour.prevuTexte);
         var aide = t.parentNode.querySelector('.aide');
         if (aide && etat.retour.prevue !== 'Autre séance (non prévue)') {
           aide.textContent = t.value !== etat.retour.prevuTexte ? 'Séance modifiée : ton coach verra ce que tu as changé.' : 'Tu as fait autrement ? Corrige le texte.';
