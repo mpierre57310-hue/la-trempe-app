@@ -149,6 +149,7 @@
     }
 
     if (aff('semaine')) { h += blocSemainePlan(d.plan); }
+    if (aff('bloc') && d.bloc) { h += blocMonBloc(d.bloc); }
 
     var attente = Api.enAttente().filter(function (x) { return x.action === 'retour'; }).length;
     if (attente) {
@@ -322,6 +323,35 @@
       }).join('') + '</div>';
     }
     // 05/12 (accord du coach) : ligne « Semaine prochaine : … » retirée, doublon de l'encart « La semaine prochaine »
+    return h + '</section>';
+  }
+
+  // ---------- Encart « Mon bloc » (20/12 : blocs de 4 semaines ; S1-S2 montée, S3 grosse semaine, S4 semaine allégée) ----------
+  var TYPES_BLOC = {
+    montee: ['Semaine de montée', 'On monte les charges petit à petit.', 'travail', 'Mon'],
+    grosse: ['Grosse semaine', 'La semaine la plus dure du bloc : donne tout et soigne ton sommeil.', 'competition', 'Gros'],
+    allegee: ['Semaine allégée', 'Charges allégées pour récupérer avant le prochain bloc.', 'repos', 'All']
+  };
+  function blocMonBloc(b) {
+    if (b.avant) {
+      return '<section class="bloc"><h2 class="rubrique">Mon bloc</h2><p class="semaine-texte">Ton premier bloc de 4 semaines commence le ' + esc(b.debut) + '.</p></section>';
+    }
+    var t = TYPES_BLOC[b.type] || TYPES_BLOC.montee, nb = b.nb || 4;
+    var h = '<section class="bloc"><h2 class="rubrique">Mon bloc · bloc ' + esc(b.numero) + '</h2>' +
+      '<div class="semaine-type t-' + t[2] + '"><span class="nom-type">' + esc(t[0]) + '</span>' +
+      '<span class="num-sem">' + esc(b.semaine) + '<small> / ' + esc(nb) + '</small></span></div>' +
+      '<p class="semaine-texte">' + esc(t[1]) + '</p>';
+    var types = ['montee', 'montee', 'grosse', 'allegee'];
+    h += '<div class="frise" aria-label="Semaines du bloc">' + types.slice(0, nb).map(function (k, i) {
+      var tt = TYPES_BLOC[k];
+      return '<span class="sem t-' + tt[2] + (i + 1 === Number(b.semaine) ? ' actuelle' : '') + '"><b>' + (i + 1) + '</b>' + tt[3] + '</span>';
+    }).join('') + '</div>';
+    var p = b.prochaine;
+    if (p && p.type !== 'montee' && p.type !== b.type) {
+      h += '<div class="doux" style="margin-top:8px">La semaine prochaine : ' + esc(TYPES_BLOC[p.type][0].toLowerCase()) + '.</div>';
+    } else if (p && Number(p.numero) !== Number(b.numero)) {
+      h += '<div class="doux" style="margin-top:8px">La semaine prochaine : début du bloc ' + esc(p.numero) + '.</div>';
+    }
     return h + '</section>';
   }
 

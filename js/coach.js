@@ -97,6 +97,7 @@
         '<span class="co-c-chiffres"><span><b>' + r.faites + '/' + r.total + '</b> séances faites</span><span><b>' + r.retours + '</b> retour' + (r.retours > 1 ? 's' : '') + ' sur 7 j</span></span>' +
         (r.dernier ? '<span class="doux">Dernier retour : ' + esc(jour(r.dernier.date)) + ' · ' + esc(r.dernier.nom) + '</span>' : '<span class="doux">Aucun retour sur 7 jours</span>') +
         (c.femme && c.phase ? '<span class="doux">Phase : ' + esc(c.phase) + '</span>' : '') +
+        (c.bloc ? '<span class="doux">' + esc(texteBloc(c.bloc)) + '</span>' : '') +
         (signaux.length ? '<span class="co-sigs">' + signaux.join('') + '</span>' : '') +
         '<span class="co-fleche">' + DROITE + '</span></button>';
     });
@@ -225,12 +226,17 @@
   }
 
   // ---------- Fiche d'un client ----------
+  // 20/12 : blocs de 4 semaines (« Bloc 2 · semaine 3/4 · grosse semaine »)
+  function texteBloc(b) {
+    var t = { montee: 'montée', grosse: 'grosse semaine', allegee: 'semaine allégée' }[b.type] || '';
+    return 'Bloc ' + b.numero + ' · semaine ' + b.semaine + '/' + (b.nb || 4) + (t ? ' · ' + t : '');
+  }
   function dessinerFiche() {
     var c = etat.d && etat.d.clients[etat.client];
     if (!c) { return; }
     var o = etat.onglet;
     var h = '<header class="co-fiche-tete"><button type="button" class="co-retour press" data-co="fermer" aria-label="Retour">' + GAUCHE + '</button>' +
-      '<div><div class="co-nom">' + esc(c.prenom || c.nom) + '</div><div class="doux">' + esc(c.variante) + (c.semaine ? ' · ' + esc(c.semaine) : '') + (c.femme && c.phase ? ' · ' + esc(c.phase) : '') + '</div></div>' + boutonApercu(c) + '</header>' +
+      '<div><div class="co-nom">' + esc(c.prenom || c.nom) + '</div><div class="doux">' + esc(c.variante) + (c.semaine ? ' · ' + esc(c.semaine) : '') + (c.femme && c.phase ? ' · ' + esc(c.phase) : '') + (c.bloc ? ' · ' + esc(texteBloc(c.bloc)) : '') + '</div></div>' + boutonApercu(c) + '</header>' +
       '<div class="co-onglets" role="tablist">' +
       [['retours', 'Retours 7 j'], ['semaine', 'Semaine'], ['graphiques', 'Graphiques']].map(function (x) {
         return '<button type="button" role="tab" class="press' + (o === x[0] ? ' actif' : '') + '" aria-selected="' + (o === x[0]) + '" data-co="onglet" data-o="' + x[0] + '">' + x[1] + '</button>';
@@ -435,6 +441,7 @@
           charge: charge([755, 117, 194, 500, 465, 730, 360], [751, 490, 1210, 1025, 1480, 600, 0]),
           tests: { titres: ['Date du test', 'Temps', 'Écart avec le test précédent', 'VMA (km/h)', 'Phase du cycle', 'Commentaire'], lignes: [['25/11/2026', '10:56', '+3 s (plus lent)', '13,6', '', 'Terrain en légère montée'], ['17/10/2026', '10:53', '1er test', '13,7', '', '']] } },
         { nom: 'Client Muscu', prenom: 'Client Muscu', variante: 'Muscu', femme: false, phase: '', semaine: 'Semaine du ' + sem(0),
+          bloc: { numero: 2, semaine: 3, nb: 4, type: 'grosse', prochaine: { numero: 2, semaine: 4, type: 'allegee' } },
           seances: [{ date: iso(-1), nom: 'Haut du corps 1', type: 'muscu', statut: 'Fait', exercices: [{ exercice: 'Développé couché', volume: '4 × 8', charge: '60', fait: true }, { exercice: 'Tractions', volume: '4 × max', charge: '', fait: true }] }],
           retours: [{ date: iso(0), nom: 'Rattrapage', prevue: 'Rattrapage', type: 'Musculation', duree: '65', rpe: '6', sommeil: '6', douleur: true, ou: 'Bas du dos', intensite: '6', objectif: '', commentaire: '' }],
           charge: charge([0, 0, 0, 0, 0, 0, 0], [420, 455, 390, 480, 455, 520, 390]), tests: null }

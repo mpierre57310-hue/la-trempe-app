@@ -44,6 +44,7 @@
     if (aff('mesures')) { l.push(['mesures', 'Mesures']); }
     if (v !== 'Muscu' && (aff('zones') || aff('records') || aff('tests') || aff('testsPhy'))) { l.push(['course', 'Course']); }
     if (v !== 'Course' && aff('rm1')) { l.push(['force', 'Force']); }
+    if (v !== 'Course' && aff('blocs') && d && d.blocs && (d.blocs.lignes || []).length) { l.push(['blocs', 'Blocs']); }
     if (aff('historique')) { l.push(['historique', 'Historique']); }
     return l;
   }
@@ -63,7 +64,7 @@
     h += '<nav class="onglets-pg" aria-label="Rubriques">' + secs.map(function (s) {
       return '<button type="button" class="press" data-pg="section" data-v="' + s[0] + '"' + (s[0] === P.section ? ' aria-current="true"' : '') + '>' + s[1] + '</button>';
     }).join('') + '</nav><main class="contenu">';
-    h += ({ objectifs: objectifs, mesures: mesures, course: course, force: force, historique: historique })[P.section](d);
+    h += ({ objectifs: objectifs, mesures: mesures, course: course, force: force, blocs: blocs, historique: historique })[P.section](d);
     h += '</main>';
     el.innerHTML = h;
   }
@@ -243,6 +244,31 @@
       '<div class="champ"><label for="pg-rd">Date</label><input type="date" id="pg-rd" name="date" value="' + isoAuj() + '"></div></div>' +
       '<div class="champ"><label for="pg-rc">Commentaire</label><input id="pg-rc" name="commentaire" placeholder="Facultatif"></div>' +
       boutonsForm() + '</form>';
+  }
+
+  // Rubrique « Blocs » (20/12) : meilleure charge max estimée de chaque bloc pour les 3 exercices suivis, et séances faites.
+  function blocs(d) {
+    var b = d.blocs || {}, l = b.lignes || [];
+    var h = '';
+    (b.exercices || []).forEach(function (ex, k) {
+      var vals = l.map(function (x) { return x.charges ? x.charges[k] : null; });
+      var max = Math.max.apply(null, vals.filter(function (v) { return v !== null; }).concat([0]));
+      if (!ex || /^Exercice \d$/.test(ex) || max <= 0) { return; }
+      h += '<section class="bloc"><h2 class="rubrique">' + esc(ex) + '</h2>';
+      l.forEach(function (x, i) {
+        var v = vals[i], prec = i > 0 ? vals[i - 1] : null;
+        var ecart = v !== null && prec !== null ? v - prec : null;
+        h += '<div class="barre-bloc"><span class="nom">' + esc(x.bloc) + '</span>' +
+          '<span class="piste"><span class="rempli" style="width:' + (v !== null ? Math.max(4, Math.round(v / max * 100)) : 0) + '%"></span></span>' +
+          '<span class="val">' + (v !== null ? fmt(v) + ' kg' : '–') + (ecart !== null && ecart !== 0 ? '<small class="' + (ecart > 0 ? 'plus' : 'moins') + '">' + (ecart > 0 ? '+' : '') + fmt(ecart) + '</small>' : '') + '</span></div>';
+      });
+      h += '<p class="doux" style="margin:8px 0 0">Meilleure charge max estimée (1 répétition) de chaque bloc.</p></section>';
+    });
+    h += '<section class="bloc"><h2 class="rubrique">Séances faites</h2>';
+    l.forEach(function (x) {
+      h += '<div class="ligne-pg"><b>' + esc(x.bloc) + '</b><span>' + esc(x.faites) + ' / ' + esc(x.prevues) + '</span><span class="doux">' + esc(x.du) + (x.au ? ' – ' + esc(x.au) : '') + '</span></div>';
+    });
+    return h + '</section>';
   }
 
   function historique(d) {

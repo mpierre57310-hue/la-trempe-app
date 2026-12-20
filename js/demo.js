@@ -147,6 +147,8 @@ window.TREMPE_DEMO = function () {
     aujourdhui: iso(jourN(aujIdx)),
     cycle: p.cycle,
     message: p.message,
+    // 20/12 : blocs de 4 semaines (profil Muscu de la démo)
+    bloc: profil === 'muscu' ? { numero: 2, semaine: 3, nb: 4, type: 'grosse', prochaine: { numero: 2, semaine: 4, type: 'allegee' } } : null,
     plan: p.plan,
     alertes: [],
     seances: p.seances,
@@ -211,7 +213,12 @@ window.TREMPE_DEMO_PROGRES = function () {
     cibles: { pesees: { n: 2, freq: 'semaine' }, mensurations: { n: 1, freq: 'mois' } },
     histoMuscu: variante === 'Course' ? [] : histoMuscu,
     histoCourse: variante === 'Muscu' ? [] : histoCourse,
-    records: [], tests: [], zones: [], testFcPossible: false, testTempsPossible: false
+    records: [], tests: [], zones: [], testFcPossible: false, testTempsPossible: false,
+    // 20/12 : rubrique « Blocs » (tableau « Progression par bloc » de l'onglet Données)
+    blocs: variante === 'Course' ? null : { exercices: ['Squat', 'Développé couché', 'Soulevé de terre'], lignes: [
+      { bloc: 'Avant les blocs', du: '12/10/2026', au: '13/12/2026', charges: [105, 82, 140], faites: 30, prevues: 34 },
+      { bloc: 'Bloc 1', du: '14/12/2026', au: '10/01/2027', charges: [108.5, 84, 144], faites: 11, prevues: 12 },
+      { bloc: 'Bloc 2', du: '11/01/2027', au: '07/02/2027', charges: [112, 83, 150], faites: 7, prevues: 9 }] }
   };
   if (variante !== 'Course') {
     d.objectifs.push({ nom: 'Squat RM1', unite: 'kg', depart: '95', cible: '120', echeance: '30/04', derniere: '105', date: jj(jour(20)), pct: 40 });
