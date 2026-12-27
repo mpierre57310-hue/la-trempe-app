@@ -472,6 +472,7 @@
     }).join('') + '</nav>';
     if (muscu && aff('minuteur') && !texteChrono(s)) { h += '<button type="button" class="btn centre press demarrer-chrono" data-action="chrono-demarrer">Démarrer ma séance' + ICONE.fleche + '</button>'; }
     if (muscu && aff('echauffement') && s.echauffement) { h += '<div class="echauffement"><b>Échauffement :</b> ' + esc(s.echauffement) + '</div>'; }
+    if (muscu && aff('consignes') && s.consignes) { h += '<div class="echauffement"><b>Consignes :</b> ' + esc(s.consignes) + '</div>'; }
     if (!cartes.length) {
       h += '<div class="vide">Le contenu de cette séance n’est pas encore renseigné.</div>';
     } else {
