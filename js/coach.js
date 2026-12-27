@@ -235,9 +235,9 @@
   }
 
   // ---------- Fiche d'un client ----------
-  // 20/12 : blocs de 4 semaines (« Bloc 2 · semaine 3/4 · grosse semaine »)
+  // 20/12 : blocs de 3 ou 4 semaines (« Bloc 2 · semaine 3/4 · grosse semaine »)
   function texteBloc(b) {
-    var t = { montee: 'montée', grosse: 'grosse semaine', allegee: 'semaine allégée' }[b.type] || '';
+    var t = { montee: 'montée', grosse: 'grosse semaine', allegee: 'semaine allégée', travail: 'travail', repos: 'repos', test: 'test', coupure: 'coupure', competition: 'compétition' }[b.type] || '';
     return 'Bloc ' + b.numero + ' · semaine ' + b.semaine + '/' + (b.nb || 4) + (t ? ' · ' + t : '');
   }
   function dessinerFiche() {

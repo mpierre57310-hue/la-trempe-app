@@ -148,8 +148,9 @@
         }).join('') + '</div></div>';
     }
 
-    if (aff('semaine')) { h += blocSemainePlan(d.plan); }
-    if (aff('bloc') && d.bloc) { h += blocMonBloc(d.bloc); }
+    // 27/12 : « Mon bloc » remplace « Ma semaine » ; sans bloc (ou case décochée), « Ma semaine » reste
+    if (aff('bloc') && d.bloc) { h += blocMonBloc(d.bloc, d.plan); }
+    else if (aff('semaine')) { h += blocSemainePlan(d.plan); }
 
     var attente = Api.enAttente().filter(function (x) { return x.action === 'retour'; }).length;
     if (attente) {
@@ -326,31 +327,46 @@
     return h + '</section>';
   }
 
-  // ---------- Encart « Mon bloc » (20/12 : blocs de 4 semaines ; S1-S2 montée, S3 grosse semaine, S4 semaine allégée) ----------
+  // ---------- Encart « Mon bloc » (blocs de 3 ou 4 semaines : montée, grosse semaine, semaine allégée) ----------
+  // Une semaine Test, Repos, Coupure ou Compétition posée par le coach dans le Plan annuel garde son nom.
   var TYPES_BLOC = {
-    montee: ['Semaine de montée', 'On monte les charges petit à petit.', 'travail', 'Mon'],
+    montee: ['Semaine de montée', 'La charge monte petit à petit.', 'travail', 'Mon'],
     grosse: ['Grosse semaine', 'La semaine la plus dure du bloc : donne tout et soigne ton sommeil.', 'competition', 'Gros'],
-    allegee: ['Semaine allégée', 'Charges allégées pour récupérer avant le prochain bloc.', 'repos', 'All']
+    allegee: ['Semaine allégée', 'Charge allégée pour récupérer avant le prochain bloc.', 'repos', 'All']
   };
-  function blocMonBloc(b) {
+  function infoBloc(k) {
+    if (TYPES_BLOC[k]) { return TYPES_BLOC[k]; }
+    var t = TYPES_SEMAINE[k];
+    return t ? [t[0], t[1], k, k.slice(0, 1).toUpperCase() + k.slice(1, 3)] : TYPES_BLOC.montee;
+  }
+  function lignePlan(p) {
+    var l = [];
+    if (p && p.periode) { l.push(p.periode); }
+    if (p && p.note) { l.push(p.note); }
+    return l.length ? '<div class="doux" style="margin-top:8px">' + esc(l.join(' · ')) + '</div>' : '';
+  }
+  function blocMonBloc(b, p) {
     if (b.avant) {
-      return '<section class="bloc"><h2 class="rubrique">Mon bloc</h2><p class="semaine-texte">Ton premier bloc de 4 semaines commence le ' + esc(b.debut) + '.</p></section>';
+      return '<section class="bloc"><h2 class="rubrique">Mon bloc</h2><p class="semaine-texte">Ton premier bloc de ' + esc(b.nb || 4) + ' semaines commence le ' + esc(b.debut) + '.</p>' + lignePlan(p) + '</section>';
     }
-    var t = TYPES_BLOC[b.type] || TYPES_BLOC.montee, nb = b.nb || 4;
+    var t = infoBloc(b.type), nb = b.nb || 4;
     var h = '<section class="bloc"><h2 class="rubrique">Mon bloc · bloc ' + esc(b.numero) + '</h2>' +
       '<div class="semaine-type t-' + t[2] + '"><span class="nom-type">' + esc(t[0]) + '</span>' +
       '<span class="num-sem">' + esc(b.semaine) + '<small> / ' + esc(nb) + '</small></span></div>' +
       '<p class="semaine-texte">' + esc(t[1]) + '</p>';
-    var types = ['montee', 'montee', 'grosse', 'allegee'];
-    h += '<div class="frise" aria-label="Semaines du bloc">' + types.slice(0, nb).map(function (k, i) {
-      var tt = TYPES_BLOC[k];
+    var types = b.types || ['montee', 'montee', 'grosse', 'allegee'];
+    h += '<div class="frise" aria-label="Semaines du bloc">' + types.map(function (k, i) {
+      var tt = infoBloc(k);
       return '<span class="sem t-' + tt[2] + (i + 1 === Number(b.semaine) ? ' actuelle' : '') + '"><b>' + (i + 1) + '</b>' + tt[3] + '</span>';
     }).join('') + '</div>';
-    var p = b.prochaine;
-    if (p && p.type !== 'montee' && p.type !== b.type) {
-      h += '<div class="doux" style="margin-top:8px">La semaine prochaine : ' + esc(TYPES_BLOC[p.type][0].toLowerCase()) + '.</div>';
-    } else if (p && Number(p.numero) !== Number(b.numero)) {
-      h += '<div class="doux" style="margin-top:8px">La semaine prochaine : début du bloc ' + esc(p.numero) + '.</div>';
+    if (b.muscu === 'blocs') { h += '<div class="doux" style="margin-top:8px">Course et musculation suivent le même bloc.</div>'; }
+    if (b.muscu === 'renforcement') { h += '<div class="doux" style="margin-top:8px">Le bloc concerne la course ; la musculation reste du renforcement.</div>'; }
+    h += lignePlan(p);
+    var s = b.prochaine;
+    if (s && Number(s.numero) !== Number(b.numero)) {
+      h += '<div class="doux" style="margin-top:8px">La semaine prochaine : début du bloc ' + esc(s.numero) + '.</div>';
+    } else if (s && s.type !== 'montee' && s.type !== b.type) {
+      h += '<div class="doux" style="margin-top:8px">La semaine prochaine : ' + esc(infoBloc(s.type)[0].toLowerCase()) + '.</div>';
     }
     return h + '</section>';
   }

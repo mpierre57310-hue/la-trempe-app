@@ -147,8 +147,12 @@ window.TREMPE_DEMO = function () {
     aujourdhui: iso(jourN(aujIdx)),
     cycle: p.cycle,
     message: p.message,
-    // 20/12 : blocs de 4 semaines (profil Muscu de la démo)
-    bloc: profil === 'muscu' ? { numero: 2, semaine: 3, nb: 4, type: 'grosse', prochaine: { numero: 2, semaine: 4, type: 'allegee' } } : null,
+    // blocs de 3 ou 4 semaines : 4 en course et en muscu, 3 en mixte (musculation en renforcement)
+    bloc: {
+      course: { numero: 2, semaine: 4, nb: 4, type: 'allegee', types: ['montee', 'montee', 'grosse', 'allegee'], prochaine: { numero: 3, semaine: 1, nb: 4, type: 'montee' } },
+      mixte: { numero: 1, semaine: 1, nb: 3, type: 'montee', types: ['montee', 'grosse', 'allegee'], muscu: 'renforcement', prochaine: { numero: 1, semaine: 2, nb: 3, type: 'grosse' } },
+      muscu: { numero: 2, semaine: 3, nb: 4, type: 'grosse', types: ['montee', 'montee', 'grosse', 'allegee'], prochaine: { numero: 2, semaine: 4, nb: 4, type: 'allegee' } }
+    }[profil] || null,
     plan: p.plan,
     alertes: [],
     seances: p.seances,
