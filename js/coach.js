@@ -76,7 +76,7 @@
     var douleurs = r.filter(function (x) { return x.douleur; }).length;
     var dur = r.filter(function (x) { return Number(String(x.rpe).replace(',', '.')) >= 9; }).length;
     var fat = (c.charge || []).slice(-2).some(function (x) { return x.fatigue; });
-    return { faites: faites, total: s.length, manquees: manquees, pct: pct, prochaine: prochaine(c, s), douleurs: douleurs, dur: dur, fatigue: fat, dernier: r[0] };
+    return { faites: faites, total: s.length, manquees: manquees, pct: pct, prochaine: prochaine(c, s), douleurs: douleurs, dur: dur, fatigue: fat };
   }
 
   // Prochaine séance : envoyée par le script (semaine suivante comprise) ; sinon, d'après les séances de la semaine.
@@ -105,7 +105,6 @@
         '<span class="co-c-tete"><span class="co-nom">' + esc(c.prenom || c.nom) + '</span><span class="etiquette ' + (c.variante === 'Muscu' ? 'muscu' : 'course') + '">' + esc(c.variante) + '</span></span>' +
         '<span class="co-c-chiffres"><span><b>' + r.faites + '/' + r.total + '</b> séances faites</span><span><b>' + (r.pct === null ? '–' : r.pct + ' %') + '</b> ' + (r.pct === null ? 'retours reçus' : 'de retours reçus') + '</span></span>' +
         '<span>' + (r.prochaine ? 'Prochaine séance : <b>' + esc(jour(r.prochaine.date)) + '</b> · ' + esc(r.prochaine.nom) : 'Aucune séance planifiée') + '</span>' +
-        (r.dernier ? '<span class="doux">Dernier retour : ' + esc(jour(r.dernier.date)) + ' · ' + esc(r.dernier.nom) + '</span>' : '<span class="doux">Aucun retour sur 7 jours</span>') +
         (c.femme && c.phase ? '<span class="doux">Phase : ' + esc(c.phase) + '</span>' : '') +
         (c.bloc ? '<span class="doux">' + esc(texteBloc(c.bloc)) + '</span>' : '') +
         (signaux.length ? '<span class="co-sigs">' + signaux.join('') + '</span>' : '') +
