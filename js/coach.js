@@ -70,11 +70,20 @@
     // 06/12 : seules les séances datées comptent (un programme muscu non planifié dans la semaine n'est pas une séance prévue)
     var s = (c.seances || []).filter(function (x) { return !!x.date; }), faites = s.filter(function (x) { return x.statut === 'Fait'; }).length;
     var manquees = s.filter(function (x) { return x.statut === 'Manquée'; }).length;
+    // 23/12 : % de retours reçus = séances avec retour (« Fait ») ÷ séances de la semaine déjà passées ; null si aucune
+    var attendus = faites + manquees, pct = attendus ? Math.round(faites / attendus * 100) : null;
     var r = c.retours || [];
     var douleurs = r.filter(function (x) { return x.douleur; }).length;
     var dur = r.filter(function (x) { return Number(String(x.rpe).replace(',', '.')) >= 9; }).length;
     var fat = (c.charge || []).slice(-2).some(function (x) { return x.fatigue; });
-    return { faites: faites, total: s.length, manquees: manquees, retours: r.length, douleurs: douleurs, dur: dur, fatigue: fat, dernier: r[0] };
+    return { faites: faites, total: s.length, manquees: manquees, pct: pct, prochaine: prochaine(c, s), douleurs: douleurs, dur: dur, fatigue: fat, dernier: r[0] };
+  }
+
+  // Prochaine séance : envoyée par le script (semaine suivante comprise) ; sinon, d'après les séances de la semaine.
+  function prochaine(c, s) {
+    if (c.prochaine !== undefined) { return c.prochaine; }
+    return s.filter(function (x) { return x.statut === 'Aujourd\'hui' || x.statut === 'À faire'; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; })[0] || null;
   }
 
   function dessinerListe() {
@@ -94,7 +103,8 @@
       if (r.fatigue) { signaux.push('<span class="co-sig or">Fatigue !</span>'); }
       h += '<button type="button" class="co-client press" data-co="client" data-i="' + i + '">' +
         '<span class="co-c-tete"><span class="co-nom">' + esc(c.prenom || c.nom) + '</span><span class="etiquette ' + (c.variante === 'Muscu' ? 'muscu' : 'course') + '">' + esc(c.variante) + '</span></span>' +
-        '<span class="co-c-chiffres"><span><b>' + r.faites + '/' + r.total + '</b> séances faites</span><span><b>' + r.retours + '</b> retour' + (r.retours > 1 ? 's' : '') + ' sur 7 j</span></span>' +
+        '<span class="co-c-chiffres"><span><b>' + r.faites + '/' + r.total + '</b> séances faites</span><span><b>' + (r.pct === null ? '–' : r.pct + ' %') + '</b> ' + (r.pct === null ? 'retours reçus' : 'de retours reçus') + '</span></span>' +
+        '<span>' + (r.prochaine ? 'Prochaine séance : <b>' + esc(jour(r.prochaine.date)) + '</b> · ' + esc(r.prochaine.nom) : 'Aucune séance planifiée') + '</span>' +
         (r.dernier ? '<span class="doux">Dernier retour : ' + esc(jour(r.dernier.date)) + ' · ' + esc(r.dernier.nom) + '</span>' : '<span class="doux">Aucun retour sur 7 jours</span>') +
         (c.femme && c.phase ? '<span class="doux">Phase : ' + esc(c.phase) + '</span>' : '') +
         (c.bloc ? '<span class="doux">' + esc(texteBloc(c.bloc)) + '</span>' : '') +
@@ -443,6 +453,7 @@
         { nom: 'Client Muscu', prenom: 'Client Muscu', variante: 'Muscu', femme: false, phase: '', semaine: 'Semaine du ' + sem(0),
           bloc: { numero: 2, semaine: 3, nb: 4, type: 'grosse', prochaine: { numero: 2, semaine: 4, type: 'allegee' } },
           seances: [{ date: iso(-1), nom: 'Haut du corps 1', type: 'muscu', statut: 'Fait', exercices: [{ exercice: 'Développé couché', volume: '4 × 8', charge: '60', fait: true }, { exercice: 'Tractions', volume: '4 × max', charge: '', fait: true }] }],
+          prochaine: { date: iso(5), nom: 'Bas du corps 1', type: 'muscu' },
           retours: [{ date: iso(0), nom: 'Rattrapage', prevue: 'Rattrapage', type: 'Musculation', duree: '65', rpe: '6', sommeil: '6', douleur: true, ou: 'Bas du dos', intensite: '6', objectif: '', commentaire: '' }],
           charge: charge([0, 0, 0, 0, 0, 0, 0], [420, 455, 390, 480, 455, 520, 390]), tests: null }
       ]
