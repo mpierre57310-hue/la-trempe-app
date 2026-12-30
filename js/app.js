@@ -148,6 +148,8 @@
         }).join('') + '</div></div>';
     }
 
+    if (aff('competition')) { h += blocCompetition(d.competition, d.demo ? auj : new Date()); }
+
     // 27/12 : « Mon bloc » remplace « Ma semaine » ; sans bloc (ou case décochée), « Ma semaine » reste
     if (aff('bloc') && d.bloc) { h += blocMonBloc(d.bloc, d.plan); }
     else if (aff('semaine')) { h += blocSemainePlan(d.plan); }
@@ -313,7 +315,7 @@
     if (info[1]) { h += '<p class="semaine-texte">' + esc(info[1]) + '</p>'; }
     var l = [];
     if (p.periode) { l.push('Période ' + String(p.periode).toLowerCase()); }
-    if (p.note) { l.push(p.note); }
+    if (noteVisible(p)) { l.push(p.note); }
     if (l.length) { h += '<div class="doux">' + esc(l.join(' · ')) + '</div>'; }
     var bloc = semainesDuBloc(p);
     if (bloc.length) {
@@ -325,6 +327,31 @@
     }
     // 05/12 (accord du coach) : ligne « Semaine prochaine : … » retirée, doublon de l'encart « La semaine prochaine »
     return h + '</section>';
+  }
+
+  // ---------- Encart « Ma prochaine compétition » (28/12, plans annuels : { date ou '', lundi, nom }) ----------
+  function blocCompetition(c, auj) {
+    var d = c && dateIso(c.date || c.lundi);
+    if (!d) { return ''; }
+    var jour = function (x) { return Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()); };
+    var n = Math.round((jour(d) - jour(auj)) / 864e5), nb;
+    if (c.date && n < 0 || !c.date && n < -6) { return ''; }   // données gardées hors réseau : compétition passée
+    var an = d.getFullYear() !== auj.getFullYear() ? ' ' + d.getFullYear() : '';
+    var quand = (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + MOIS[d.getMonth()] + an;
+    if (n <= 0) { nb = c.date ? 'Aujourd’hui' : 'Cette semaine'; }
+    else if (n === 1 && c.date) { nb = 'Demain'; }
+    else if (n < 14) { nb = 'Dans ' + n + ' jour' + (n > 1 ? 's' : ''); }
+    else { nb = 'Dans ' + Math.floor(n / 7) + ' semaines'; }
+    return '<section class="bloc"><h2 class="rubrique">Ma prochaine compétition</h2>' +
+      '<div class="nom-seance">' + esc(c.date ? JOURS_LONGS[d.getDay()] + ' ' + quand : 'Semaine du ' + quand) + '</div>' +
+      '<div class="doux">' + esc((c.nom ? c.nom + ' · ' : '') + nb) + '</div></section>';
+  }
+  // Note de la semaine : pas répétée la semaine de la compétition, l'encart du haut la montre déjà.
+  function noteVisible(p) {
+    var c = etat.d && etat.d.competition;
+    if (!p.note || !c || !aff('competition')) { return !!p.note; }
+    var ecart = dateIso(etat.d.aujourdhui) - dateIso(c.lundi);
+    return !(/^comp/i.test(p.periode || '') && ecart >= 0 && ecart < 6.5 * 864e5);
   }
 
   // ---------- Encart « Mon bloc » (blocs de 3 ou 4 semaines : montée, grosse semaine, semaine allégée) ----------
@@ -342,7 +369,7 @@
   function lignePlan(p) {
     var l = [];
     if (p && p.periode) { l.push(p.periode); }
-    if (p && p.note) { l.push(p.note); }
+    if (p && noteVisible(p)) { l.push(p.note); }
     return l.length ? '<div class="doux" style="margin-top:8px">' + esc(l.join(' · ')) + '</div>' : '';
   }
   function blocMonBloc(b, p) {
@@ -934,6 +961,63 @@
     }).join('') + '</div>';
   }
 
+  // ---------- Carte des douleurs (28/12) : le client touche l'endroit exact ; coche « Carte des douleurs » de l'Affichage ----------
+  function carteDouleurs(r) {
+    var C = window.TrempeCorps, v = r.dVue || 'face', pts = r.dPts || [];
+    var choix = function (action, l, pris, cls) {
+      return '<div class="puces ' + cls + '">' + l.map(function (x) {
+        return '<button type="button" class="puce press puce-texte" data-action="' + action + '" data-v="' + esc(x[0]) + '" aria-pressed="' + (pris(x[0]) ? 'true' : 'false') + '">' + esc(x[1]) + '</button>';
+      }).join('') + '</div>';
+    };
+    var dans = function (l) { return function (x) { return (l || []).indexOf(x) >= 0; }; };
+    var h = '<div class="champ"><span class="lib">Où as-tu eu mal ?</span><span class="aide">Touche l’endroit exact. Retouche un point pour l’enlever.</span>' +
+      choix('d-vue', [['face', 'De face'], ['dos', 'De dos']], function (x) { return x === v; }, 'd2') +
+      '<div class="corps-cotes"><span>' + (v === 'face' ? 'Ta droite' : 'Ta gauche') + '</span><span>' + (v === 'face' ? 'Ta gauche' : 'Ta droite') + '</span></div>' +
+      C.svg(v, pts, 10, 'class="corps-carte" data-action="d-corps" role="img" aria-label="Corps vu de ' + v + '"') +
+      '<label class="sr" for="r-dzone">Choisir l’endroit dans une liste</label><select id="r-dzone" class="corps-liste" data-champ="dZone"><option value="">Ou choisis dans la liste</option>' +
+      C.ZONES[v].map(function (z) { return '<option>' + esc(z[0]) + '</option>'; }).join('') + '</select>' +
+      '<div class="corps-choix" aria-live="polite">' + (r.ou ? esc(r.ou) : 'Aucun endroit touché') + '</div></div>';
+    h += '<div class="champ"><span class="lib">Intensité de la douleur (1 à 10)</span>' + puces('intensite', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], r.intensite) + '</div>';
+    h += '<div class="champ"><span class="lib">Quand as-tu eu mal ?</span>' + choix('d-moment', MOMENTS_DOULEUR.map(function (x) { return [x, x]; }), dans(r.dMoments), 'd2') + '</div>';
+    var exos = exosDouleur(r);
+    if (dans(r.dMoments)('Pendant') && exos.length) {
+      h += '<div class="champ"><span class="lib">' + (estCourse(r) ? 'À quel moment de la course ?' : 'Sur quel exercice ?') + '</span>' + choix('d-exo', exos.map(function (x) { return [x, x]; }), dans(r.dExos), 'd2') + '</div>';
+    }
+    return h;
+  }
+  var MOMENTS_DOULEUR = ['Déjà avant', 'Pendant', 'Juste après', 'Le lendemain'];
+  function exosDouleur(r) {
+    if (estCourse(r)) { return ['Au début', 'Au milieu', 'À la fin']; }
+    var sp = r.prevue === 'Autre séance (non prévue)' ? null : seanceDeLibelle(r.prevue);
+    return ((sp && sp.exercices) || []).map(function (e) { return e.exercice; }).filter(function (n, i, l) { return n && l.indexOf(n) === i; });
+  }
+  function poserDouleur(r, x, y) {
+    var v = r.dVue || 'face', pts = r.dPts || [];
+    var pres = pts.filter(function (p) { return p.v === v && Math.pow(p.x - x, 2) + Math.pow(p.y - y, 2) < 196; })[0];
+    r.dPts = pres ? pts.filter(function (p) { return p !== pres; }) : pts.concat({ v: v, x: Math.round(x), y: Math.round(y) });
+    r.ou = window.TrempeCorps.noms(r.dPts).join(', ');
+  }
+  // Touche la carte, la vue, le moment ou l'exercice ; renvoie vrai si le panneau est à redessiner.
+  function clicDouleur(a, b, ev) {
+    var r = etat.retour, val = b.getAttribute('data-v');
+    if (a === 'd-vue') { r.dVue = val; return true; }
+    if (a === 'd-corps') {
+      var c = b.getBoundingClientRect();
+      poserDouleur(r, (ev.clientX - c.left) / c.width * 240, (ev.clientY - c.top) / c.height * 410);
+      return true;
+    }
+    var cle = a === 'd-moment' ? 'dMoments' : 'dExos', l = r[cle] || [];
+    r[cle] = l.indexOf(val) >= 0 ? l.filter(function (x) { return x !== val; }) : l.concat(val);
+    return true;
+  }
+  // Ce qui part avec le retour : seulement si douleur = Oui et carte affichée
+  function envoiDouleur(r) {
+    if (r.douleur !== 'Oui' || !aff('carteDouleurs')) { return {}; }
+    var m = MOMENTS_DOULEUR.filter(function (x) { return (r.dMoments || []).indexOf(x) >= 0; });
+    var e = m.indexOf('Pendant') >= 0 ? exosDouleur(r).filter(function (x) { return (r.dExos || []).indexOf(x) >= 0; }) : [];
+    return { douleurEndroit: window.TrempeCorps.texte(r.dPts || []), douleurMoments: m, douleurExercices: e.join(', ') };
+  }
+
   function dessinerRetour(erreur) {
     var r = etat.retour, d = etat.d || {};
     var prev = (d.retour && d.retour.seancesPrevues) || [];
@@ -999,7 +1083,8 @@
     h += '<div class="champ"><span class="lib">Objectif de la séance atteint ?</span>' + puces('objectif', ['Oui', 'Non'], r.objectif, 'd2') + '</div>';
     h += '<div class="champ"><span class="lib">Qualité du sommeil la nuit dernière (1 à 10)</span>' + puces('sommeil', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], r.sommeil) + '</div>';
     h += '<div class="champ"><span class="lib">As-tu ressenti une douleur ?</span>' + puces('douleur', ['Non', 'Oui'], r.douleur, 'd2') + '</div>';
-    if (r.douleur === 'Oui') {
+    if (r.douleur === 'Oui' && aff('carteDouleurs')) { h += carteDouleurs(r); }
+    else if (r.douleur === 'Oui') {
       h += '<div class="champ"><label for="r-ou">Où ?</label><input id="r-ou" data-champ="ou" value="' + esc(r.ou) + '" placeholder="ex. Genou gauche"></div>';
       h += '<div class="champ"><span class="lib">Intensité de la douleur (1 à 10)</span>' + puces('intensite', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], r.intensite) + '</div>';
     }
@@ -1111,6 +1196,8 @@
       fcMoy: course ? nombre(r.fcMoy) : '', fcMax: course ? nombre(r.fcMax) : '',
       supp: r.supp || {}   // questions du formulaire hors écran (cycle, questions ajoutées par le coach)
     };
+    var douleur = envoiDouleur(r);   // carte des douleurs (28/12)
+    Object.keys(douleur).forEach(function (k) { envoi[k] = douleur[k]; });
     var enLigne = navigator.onLine !== false;
     Api.envoyer('retour', envoi).then(function (res) {
       if (res && res.restants) { etat._attenteAnnoncee = true; dessinerAccueil(); }
@@ -1209,6 +1296,13 @@
       $('#panneau-corps').scrollTop = hautQ;
       return;
     }
+    if (/^d-(vue|corps|moment|exo)$/.test(a) && etat.retour) {
+      var hautD = $('#panneau-corps').scrollTop;
+      clicDouleur(a, b, ev);
+      dessinerRetour();
+      $('#panneau-corps').scrollTop = hautD;
+      return;
+    }
     if (a === 'regles-enregistrer') { enregistrerRegles(); return; }
     if (a === 'ouvrir-seance') { ouvrirSeance(b.getAttribute('data-id')); }
     else if (a === 'fermer-seance') { fermerSeance(); }
@@ -1265,6 +1359,11 @@
     var sq = t.getAttribute('data-supp');
     if (sq && etat.retour) { etat.retour.supp = etat.retour.supp || {}; etat.retour.supp[sq] = t.value; return; }
     var champ = t.getAttribute('data-champ');
+    if (champ === 'dZone' && etat.retour) {   // carte des douleurs : endroit choisi dans la liste
+      var zD = window.TrempeCorps.centre(t.value), hautZ = $('#panneau-corps').scrollTop;
+      if (zD && ev.type === 'change') { etat.retour.dVue = zD.v; poserDouleur(etat.retour, zD.x, zD.y); dessinerRetour(); $('#panneau-corps').scrollTop = hautZ; }
+      return;
+    }
     if (champ && etat.retour) {
       etat.retour[champ] = t.value;
       if (champ === 'duree') { etat.retour.dureeAuto = false; etat.retour.preDuree = false; t.classList.remove('pre-rempli'); }

@@ -90,7 +90,7 @@ window.TREMPE_DEMO = function () {
         client: { prenom: 'Valentin', variante: 'Mixte', femme: false },
         cycle: null,
         message: 'Belle semaine. Sur le seuil de jeudi, ne pars pas trop vite : l’allure, pas la montre au cardio.',
-        plan: { numero: 7, total: 12, type: 'Travail', periode: 'Spécifique', note: 'Trail des Vosges dans 5 semaines', prochaine: 'Travail',
+        plan: { numero: 7, total: 12, type: 'Travail', periode: 'Spécifique', note: '', prochaine: 'Travail',
           frise: saison(['Travail', 'Travail', 'Test', 'Travail', 'Repos', 'Travail', 'Travail', 'Travail', 'Repos', 'Test', 'Travail', 'Coupure']) },
         seances: seances, types: ['Course à pied', 'Musculation', 'Autre'], typeParDefaut: 'Course à pied',
         pesee: { faites: 1, objectif: 2 }
@@ -154,6 +154,7 @@ window.TREMPE_DEMO = function () {
       muscu: { numero: 2, semaine: 3, nb: 4, type: 'grosse', types: ['montee', 'montee', 'grosse', 'allegee'], prochaine: { numero: 2, semaine: 4, nb: 4, type: 'allegee' } }
     }[profil] || null,
     plan: p.plan,
+    competition: profil === 'muscu' ? null : { date: iso(jourN(41)), lundi: iso(jourN(35)), nom: profil === 'course' ? 'Semi-marathon de Metz' : 'Trail des Vosges' },
     alertes: [],
     seances: p.seances,
     retour: {
