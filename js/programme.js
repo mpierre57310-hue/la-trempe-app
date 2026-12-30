@@ -227,9 +227,12 @@
       }
       return h + '</tr>';
     }).join('');
+    var pied = [['Total du plan', d.total, 'Course non comprise']];
+    if (d.unite !== 'duree') { pied.push(['Km effort', 'km + D+ ÷ 100', '10 km et 500 m D+ = 15 km effort']); }
+    if (d.estime) { pied.push([d.estime === 'km' ? 'Km effort estimés' : 'Durées estimées', d.vitesse + ' km effort / h', 'Vitesse moyenne utilisée pour le calcul']); }
     return '<div class="pgm-tete"><span>La Trempe</span><b>' + esc(d.echeance) + '</b><span>' + esc([d.nom, d.date, d.nb + ' semaine' + (d.nb > 1 ? 's' : '')].filter(String).join(' · ')) + '</span></div>' +
       '<div class="pgm-large"><table>' + l + '</table></div><img class="pgm-courbe" src="' + d.courbe + '" alt="Courbe du volume de course par semaine">' +
-      '<p class="doux co-note">Volume de course par semaine. Total : ' + d.total + ', course non comprise.' + (d.unite !== 'duree' ? ' Km effort = km + dénivelé positif (m) ÷ 100.' : '') + (d.estime ? (d.estime === 'km' ? ' Km effort estimés' : ' Durées estimées') + ' à ' + d.vitesse + ' km effort par heure.' : '') + '</p>';
+      '<div class="pgm-pied">' + pied.map(function (x) { return '<div><span>' + x[0] + '</span><b>' + x[1] + '</b><small>' + x[2] + '</small></div>'; }).join('') + '</div>';
   }
   function bouton(action, texte, clair) { return '<button type="button" class="btn centre press' + (clair ? ' clair' : '') + '" data-pgm="' + action + '">' + texte + '</button>'; }
   function confirmer() {

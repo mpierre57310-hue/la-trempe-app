@@ -550,3 +550,12 @@ body.mode-apercu { --haut: calc(env(safe-area-inset-top, 0px) + 48px); }
 .pgm-a4 td.vide { background: none; }
 .pgm-conf { display: flex; flex-direction: column; gap: 10px; padding: 22px; }
 .pgm-conf p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
+
+/* 30/12 : bas du PDF (aperçu de l'onglet « Programme ») */
+.pgm-pied { display: flex; flex-wrap: wrap; gap: 3px; }
+.pgm-pied div { flex: 1 1 120px; background: var(--sable); padding: 9px 10px; }
+.pgm-pied span { display: block; font-size: 12px; font-weight: 700; color: var(--or-texte); }
+.pgm-pied b { display: block; font-size: 15px; margin: 1px 0; }
+.pgm-pied small { white-space: normal; color: var(--taupe); }
+/* « Les deux » : total sur deux lignes, le tableau tient sur le téléphone */
+.pgm-a4 th small { white-space: normal; }
